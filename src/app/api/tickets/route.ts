@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   appendAuditLog,
   generateTicketNumber,
-  readStore,
-  writeStore,
+  readStoreAsync,
+  syncTicketToSupabase,
+  writeStoreAsync,
 } from "@/lib/store-server";
+import { sendSupportTicketEmail } from "@/lib/email";
 import { SupportTicket } from "@/types/store";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -43,7 +45,7 @@ export async function GET(req: NextRequest) {
   const email = searchParams.get("email")?.trim().toLowerCase();
   const ticketNumber = searchParams.get("ticketNumber")?.trim().toUpperCase();
 
-  const store = readStore();
+  const store = await readStoreAsync();
   if (ticketNumber) {
     const ticket = store.tickets.find(
       (t) => t.ticketNumber.toUpperCase() === ticketNumber
@@ -90,7 +92,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const store = readStore();
+    const store = await readStoreAsync();
     const now = new Date().toISOString();
     const ticketNumber = generateTicketNumber(store.tickets.length);
 
@@ -126,7 +128,11 @@ export async function POST(req: NextRequest) {
       entityId: ticket.ticketNumber,
       details: `Nouveau ticket SAV (${input.reason}) : ${input.subject}`,
     });
-    writeStore(store);
+    await writeStoreAsync(store);
+    await syncTicketToSupabase(ticket);
+    await sendSupportTicketEmail(ticket, "created").catch((err) =>
+      console.error("[Email] Erreur accusé SAV:", err)
+    );
 
     return NextResponse.json({ ticket }, { status: 201 });
   } catch (err) {

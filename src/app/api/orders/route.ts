@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   appendAuditLog,
   generateOrderReference,
-  readStore,
-  writeStore,
+  readStoreAsync,
+  syncOrderToSupabase,
+  writeStoreAsync,
 } from "@/lib/store-server";
+import { sendOrderConfirmationEmails } from "@/lib/email";
 import { calculateDiscountCents, calculateShippingCents } from "@/lib/format";
 import { Order, OrderItem } from "@/types/store";
 
@@ -35,6 +37,7 @@ const CreateOrderSchema = z.object({
   paymentMethod: z
     .enum(["demo_sandbox", "mobile_money_demo", "bank_transfer_demo"])
     .default("demo_sandbox"),
+  paymentIntentId: z.string().max(120).optional(),
   consumerAnswer: z
     .object({
       motivation: z.enum([
@@ -58,7 +61,7 @@ export async function GET(req: NextRequest) {
   const token = searchParams.get("token")?.trim();
   const userId = searchParams.get("userId")?.trim();
 
-  const store = readStore();
+  const store = await readStoreAsync();
 
   if (token) {
     const order = store.orders.find((o) => o.trackingToken === token);
@@ -110,7 +113,7 @@ export async function POST(req: NextRequest) {
     }
 
     const input = parsed.data;
-    const store = readStore();
+    const store = await readStoreAsync();
     const orderItems: OrderItem[] = [];
 
     // Validate stock & recalculate prices server-side
@@ -217,7 +220,7 @@ export async function POST(req: NextRequest) {
       currency: "EUR",
       status: initialStatus,
       paymentMethod: input.paymentMethod,
-      paymentRef: `SBX-${Math.floor(100000 + Math.random() * 900000)}`,
+      paymentRef: input.paymentIntentId || `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`,
       consumerAnswer: input.consumerAnswer
         ? {
             ...input.consumerAnswer,
@@ -250,7 +253,11 @@ export async function POST(req: NextRequest) {
       entityId: newOrder.reference,
       details: `Nouvelle commande (${orderItems.length} ligne(s), ${(totalCents / 100).toFixed(2)} €)`,
     });
-    writeStore(store);
+    await writeStoreAsync(store);
+    await syncOrderToSupabase(newOrder);
+    await sendOrderConfirmationEmails(newOrder, store.settings.supportEmail).catch((err) =>
+      console.error("[Email] Erreur confirmation commande:", err)
+    );
 
     return NextResponse.json({ order: newOrder }, { status: 201 });
   } catch (err) {

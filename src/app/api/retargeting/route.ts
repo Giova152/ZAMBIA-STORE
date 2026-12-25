@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { appendAuditLog, readStore, writeStore } from "@/lib/store-server";
+import { appendAuditLog, readStoreAsync, writeStoreAsync } from "@/lib/store-server";
+import { sendCartReminderEmail } from "@/lib/email";
 
 const RetargetingSchema = z.object({
   email: z.string().email(),
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "E-mail invalide." }, { status: 400 });
     }
 
-    const store = readStore();
+    const store = await readStoreAsync();
     appendAuditLog(store, {
       actorEmail: parsed.data.email,
       action: "retargeting.cart_reminder_opted_in",
@@ -27,7 +28,13 @@ export async function POST(req: NextRequest) {
         parsed.data.subtotalCents / 100
       ).toFixed(2)} €) : ${parsed.data.itemsSummary}`,
     });
-    writeStore(store);
+    await writeStoreAsync(store);
+    await sendCartReminderEmail(
+      parsed.data.email,
+      parsed.data.itemsSummary,
+      parsed.data.subtotalCents,
+      store.settings.retargetingPromoCode || "ZAMBIA10"
+    ).catch((err) => console.error("[Email] Erreur relance panier:", err));
 
     return NextResponse.json({ saved: true }, { status: 201 });
   } catch {

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { readStore } from "@/lib/store-server";
+import { readStoreAsync } from "@/lib/store-server";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 
 export async function GET() {
-  const store = readStore();
+  const store = await readStoreAsync();
   const publishedColors = store.colors.filter((c) => c.status === "published");
   const publishedColorIds = new Set(publishedColors.map((c) => c.id));
   const publishedProducts = store.products.filter((p) => p.status === "published");

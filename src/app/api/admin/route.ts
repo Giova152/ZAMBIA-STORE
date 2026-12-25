@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { appendAuditLog, readStore, writeStore } from "@/lib/store-server";
+import {
+  appendAuditLog,
+  readStoreAsync,
+  syncOrderToSupabase,
+  syncTicketToSupabase,
+  writeStoreAsync,
+} from "@/lib/store-server";
+import { sendOrderStatusUpdateEmail, sendSupportTicketEmail } from "@/lib/email";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
 import {
@@ -30,7 +37,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const store = readStore();
+  const store = await readStoreAsync();
   const lowStockVariants = store.variants.filter((v) => v.stock <= 3 && v.status !== "disabled");
 
   return NextResponse.json({
@@ -201,7 +208,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const store = readStore();
+    const store = await readStoreAsync();
     const now = new Date().toISOString();
 
     switch (input.action) {
@@ -270,7 +277,7 @@ export async function POST(req: NextRequest) {
           entityId: newProd.id,
           details: `Création du produit "${newProd.title}" (${input.grammageGsm} g/m²)`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ product: newProd });
       }
 
@@ -285,7 +292,7 @@ export async function POST(req: NextRequest) {
           entityId: prod.id,
           details: `Statut du produit "${prod.title}" -> ${input.status}`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ product: prod });
       }
 
@@ -320,7 +327,7 @@ export async function POST(req: NextRequest) {
           entityId: prod.id,
           details: `Modification de "${prod.title}" (${(prod.basePriceCents / 100).toFixed(2)} €, ${prod.grammageGsm} g/m², ${prod.status})`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ product: prod });
       }
 
@@ -336,7 +343,7 @@ export async function POST(req: NextRequest) {
           entityId: removed.id,
           details: `Suppression du produit "${removed.title}" et de ses variantes`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ deleted: true });
       }
 
@@ -355,7 +362,7 @@ export async function POST(req: NextRequest) {
           entityId: variant.sku,
           details: `Stock mis à jour : ${variant.stock} unités (${(variant.priceCents / 100).toFixed(2)} €)`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ variant });
       }
 
@@ -391,7 +398,7 @@ export async function POST(req: NextRequest) {
           entityId: color.internalRef,
           details: `Couleur "${color.commercialName}" (${color.hexCode}) -> ${color.status}`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ color });
       }
 
@@ -422,7 +429,13 @@ export async function POST(req: NextRequest) {
           entityId: order.reference,
           details: `Statut modifié : ${prev} -> ${order.status}`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
+        await syncOrderToSupabase(order);
+        if (prev !== order.status) {
+          await sendOrderStatusUpdateEmail(order).catch((err) =>
+            console.error("[Email] Erreur mise à jour commande:", err)
+          );
+        }
         return NextResponse.json({ order });
       }
 
@@ -447,7 +460,13 @@ export async function POST(req: NextRequest) {
           entityId: ticket.ticketNumber,
           details: `Statut -> ${ticket.status}${input.replyBody?.trim() ? " + réponse envoyée" : ""}`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
+        await syncTicketToSupabase(ticket);
+        if (input.replyBody?.trim()) {
+          await sendSupportTicketEmail(ticket, "replied", input.replyBody.trim()).catch((err) =>
+            console.error("[Email] Erreur réponse SAV:", err)
+          );
+        }
         return NextResponse.json({ ticket });
       }
 
@@ -489,7 +508,7 @@ export async function POST(req: NextRequest) {
           entityId: post.slug,
           details: `Article blog créé (${post.published ? "publié" : "brouillon"})`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ post });
       }
 
@@ -514,7 +533,7 @@ export async function POST(req: NextRequest) {
           entityId: item.id,
           details: `Publication ${item.platform} (${item.status}) pour ${item.productSlug}`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ socialItem: item });
       }
 
@@ -551,7 +570,7 @@ export async function POST(req: NextRequest) {
             store.settings.freeShippingThresholdCents / 100
           ).toFixed(0)} €, ${store.settings.promoCodes.length} code(s) promo)`,
         });
-        writeStore(store);
+        await writeStoreAsync(store);
         return NextResponse.json({ settings: store.settings });
       }
     }

@@ -1,12 +1,13 @@
 import fs from "fs";
 import path from "path";
 import { createSeedStoreData, DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
-import { AuditLog, RuntimeStoreData } from "@/types/store";
+import { getSupabaseAdminClient } from "@/lib/supabase";
+import { AuditLog, Order, RuntimeStoreData, SupportTicket } from "@/types/store";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const STORE_PATH = path.join(DATA_DIR, "runtime-store.json");
 
-function ensureStoreFile(): RuntimeStoreData {
+function ensureLocalStoreFile(): RuntimeStoreData {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -28,7 +29,7 @@ function ensureStoreFile(): RuntimeStoreData {
 }
 
 export function readStore(): RuntimeStoreData {
-  return ensureStoreFile();
+  return ensureLocalStoreFile();
 }
 
 export function writeStore(data: RuntimeStoreData): void {
@@ -38,7 +39,186 @@ export function writeStore(data: RuntimeStoreData): void {
     }
     fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), "utf-8");
   } catch (err) {
-    console.error("[ZAMBIA STORE] Failed to persist demo store:", err);
+    console.error("[ZAMBIA STORE] Failed to persist local store:", err);
+  }
+}
+
+/**
+ * Lecture asynchrone unifiée :
+ * - Si Supabase service_role est configuré (production Vercel), lit depuis PostgreSQL `public.store_state`
+ *   (initialisé automatiquement au premier accès).
+ * - Sinon, bascule proprement sur `data/runtime-store.json` en local.
+ */
+export async function readStoreAsync(): Promise<RuntimeStoreData> {
+  const sb = getSupabaseAdminClient();
+  if (!sb) {
+    return ensureLocalStoreFile();
+  }
+
+  try {
+    const { data, error } = await sb
+      .from("store_state")
+      .select("payload")
+      .eq("id", "main")
+      .maybeSingle();
+
+    if (error) {
+      console.error("[Supabase] Erreur lecture store_state:", error.message);
+      return ensureLocalStoreFile();
+    }
+
+    if (data?.payload) {
+      const parsed = data.payload as RuntimeStoreData;
+      if (!parsed.settings) parsed.settings = { ...DEFAULT_STORE_SETTINGS };
+      return parsed;
+    }
+
+    // Premier démarrage : initialiser store_state dans Supabase
+    const seed = createSeedStoreData();
+    await sb.from("store_state").upsert({
+      id: "main",
+      payload: seed,
+      updated_at: new Date().toISOString(),
+    });
+    return seed;
+  } catch (err) {
+    console.error("[Supabase] Fallback local sur erreur:", err);
+    return ensureLocalStoreFile();
+  }
+}
+
+/**
+ * Écriture asynchrone unifiée dans Supabase `public.store_state` (et miroir local en dev).
+ */
+export async function writeStoreAsync(data: RuntimeStoreData): Promise<void> {
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    try {
+      const { error } = await sb.from("store_state").upsert({
+        id: "main",
+        payload: data,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.error("[Supabase] Erreur écriture store_state:", error.message);
+      }
+      // Miroir aussi dans store_settings
+      await sb.from("store_settings").upsert({
+        id: "default",
+        data: data.settings,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error("[Supabase] Exception écriture store_state:", err);
+    }
+  }
+
+  // En dev local, on écrit aussi sur disque (ignoré sur FS lecture seule Vercel)
+  if (process.env.NODE_ENV !== "production" || !sb) {
+    writeStore(data);
+  }
+}
+
+/**
+ * Miroir relationnel d'une nouvelle commande dans `public.orders` + `public.order_items`
+ * pour consultation directe dans le Table Editor de Supabase.
+ */
+export async function syncOrderToSupabase(order: Order): Promise<void> {
+  const sb = getSupabaseAdminClient();
+  if (!sb) return;
+  try {
+    const { data: inserted, error } = await sb
+      .from("orders")
+      .upsert(
+        {
+          reference: order.reference,
+          customer_name: order.customerName,
+          customer_email: order.customerEmail,
+          customer_phone: order.customerPhone || null,
+          shipping_address: order.shippingAddress,
+          subtotal_cents: order.subtotalCents,
+          shipping_cents: order.shippingCents,
+          discount_cents: order.discountCents,
+          total_cents: order.totalCents,
+          currency: order.currency,
+          status: order.status,
+          payment_method: order.paymentMethod,
+          tracking_token: order.trackingToken,
+          internal_notes: order.internalNotes,
+          timeline: order.timeline,
+        },
+        { onConflict: "reference" }
+      )
+      .select("id")
+      .single();
+
+    if (error || !inserted) return;
+
+    await sb.from("order_items").delete().eq("order_id", inserted.id);
+    if (order.items.length > 0) {
+      await sb.from("order_items").insert(
+        order.items.map((item) => ({
+          order_id: inserted.id,
+          product_title: item.productTitle,
+          sku: item.sku,
+          options: {
+            size: item.size,
+            colorName: item.colorName,
+            colorHex: item.colorHex,
+            material: item.material,
+            style: item.style,
+            customPrintText: item.customPrintText,
+          },
+          quantity: item.quantity,
+          unit_price_cents: item.unitPriceCents,
+        }))
+      );
+    }
+  } catch (err) {
+    console.error("[Supabase] Erreur syncOrderToSupabase:", err);
+  }
+}
+
+/**
+ * Miroir relationnel d'un ticket SAV dans `public.support_tickets` + `public.support_messages`.
+ */
+export async function syncTicketToSupabase(ticket: SupportTicket): Promise<void> {
+  const sb = getSupabaseAdminClient();
+  if (!sb) return;
+  try {
+    const { data: inserted, error } = await sb
+      .from("support_tickets")
+      .upsert(
+        {
+          ticket_number: ticket.ticketNumber,
+          order_reference: ticket.orderReference || null,
+          requester_name: ticket.requesterName,
+          requester_email: ticket.requesterEmail,
+          reason: ticket.reason,
+          subject: ticket.subject,
+          status: ticket.status,
+        },
+        { onConflict: "ticket_number" }
+      )
+      .select("id")
+      .single();
+
+    if (error || !inserted) return;
+
+    await sb.from("support_messages").delete().eq("ticket_id", inserted.id);
+    if (ticket.messages.length > 0) {
+      await sb.from("support_messages").insert(
+        ticket.messages.map((m) => ({
+          ticket_id: inserted.id,
+          sender_role: m.senderRole,
+          sender_name: m.senderName,
+          body: m.body,
+          attachments: m.attachments || [],
+        }))
+      );
+    }
+  } catch (err) {
+    console.error("[Supabase] Erreur syncTicketToSupabase:", err);
   }
 }
 
