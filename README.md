@@ -1,66 +1,93 @@
 # ZAMBIA STORE — Plateforme E-commerce Officielle & Personnalisation
 
-Plateforme e-commerce web & mobile responsive dédiée aux tee-shirts d'atelier, coupes oversize lourdes (260 g/m²), polos piqués et flocage sur-mesure.
+Plateforme e-commerce web & mobile responsive (**Next.js 15 + React 19 + TypeScript + Tailwind CSS**) dédiée aux tee-shirts d'atelier, coupes oversize lourdes (260 g/m²), polos piqués et flocage sur-mesure, déployée sur **Vercel** et connectée à **Supabase**, **Stripe**, **FeexPay (Mobile Money)** et **Resend**.
+
+- **Site en production** : `https://zambia-store-one.vercel.app`
+- **Back-office sécurisé** : `https://zambia-store-one.vercel.app/zsadmin` *(route non exposée publiquement sur la vitrine)*
+
+---
 
 ## Stack technique & Sécurité
 
-- **Application** : Next.js 15 (App Router) + React 19 + TypeScript
-- **Design System & Mobile App Experience** : Tailwind CSS, arrière-plans photographiques réalistes, verre dépoli, **PWA installable** (`public/manifest.webmanifest`), barre de navigation basse mobile (`MobileAppBar`), galerie produit bord-à-bord et barre d'ajout sticky sur mobile
-- **Sécurité des routes** :
-  - Authentification back-office (`/admin`) par **cookie `HttpOnly` signé HMAC-SHA256** (`src/lib/auth-session.ts`) avec vérification en temps constant et protection anti-brute-force (`/api/auth/admin`)
-  - **Middleware Next.js** (`src/middleware.ts`) bloquant en amont les appels non authentifiés à `/api/admin` et appliquant les en-têtes HTTP de sécurité (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`)
+- **Framework** : Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS (police globale **Inter**)
+- **Expérience Mobile Native (PWA)** :
+  - Manifeste PWA (`public/manifest.webmanifest`), barre d'application mobile (`MobileAppBar`), tiroir latéral plein écran avec fond assombri (`Navbar`), filtres mobiles *bottom-sheet*, galerie produit bord-à-bord et barre d'ajout sticky
+- **Multilingue automatique** : détection automatique par pays/navigateur (`FR`, `EN`, `ES`, `PT`) via `src/middleware.ts` et `StoreContext`
+- **Sécurité** :
+  - Back-office (`/zsadmin`) protégé par **cookie `HttpOnly` signé HMAC-SHA256** (`src/lib/auth-session.ts`) + limitation anti-brute-force (`/api/auth/admin`)
+  - Middleware Next.js (`src/middleware.ts`) bloquant en amont les appels non authentifiés à `/api/admin` et appliquant les en-têtes HTTP de sécurité (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`)
   - Validation serveur stricte `zod` sur toutes les routes API
   - **Aucune donnée de carte bancaire ou CVC** n'est envoyée ni stockée sur le serveur
-- **Base de données** : Schéma **Supabase PostgreSQL + Row Level Security (RLS)** complet (`supabase/schema.sql`), avec persistance locale immédiate (`data/runtime-store.json`) pour exécution autonome
+  - Vérification cryptographique **HMAC-SHA256** des webhooks **Stripe** (`/api/webhooks/stripe`) et **FeexPay** (`/api/webhooks/feexpay`)
+- **Base de données, Auth & Stockage (Supabase)** :
+  - PostgreSQL + Row Level Security (RLS) (`public.store_state`, `public.store_settings`, `public.orders`, `public.order_items`, `public.support_tickets`, `public.support_messages`, `public.profiles`, `public.user_favorites`)
+  - **Supabase Auth** pour la création de comptes clients, connexion multi-appareils, réinitialisation de mot de passe et trigger automatique `on_auth_user_created`
+  - **Supabase Storage** (bucket public `product-images`) pour l'upload permanent des photos produits depuis `/zsadmin`
+  - Bascule transparente sur `data/runtime-store.json` en développement local
+
+---
+
+## Fonctionnalités développées
+
+### Vitrine & Parcours Client
+- **Accueil éditorial** : hero studio réaliste, réassurance (**Livraison offerte dès 80 €**, **Flocage sur-mesure**, **Garanti 30 jours satisfait ou remboursé**, **Paiement sécurisé**), catégories visuelles, bestsellers, section **Print on Demand** (rotation de designs validés à chaque chargement) et **Le Journal ZAMBIA**
+- **Catalogue filtrable (`/catalogue`)** : recherche, catégorie, taille, matière, prix max, tri et pilules de couleurs sur une ligne fluide
+- **Fiche produit (`/produit/[slug]`)** :
+  - Galerie multi-vues : **Face**, **Dos** (aperçu flocage Nom + Numéro en direct), **Visualisation 3D WebGL** (4 angles + zoom + jauge de grammage), **Vidéo animée brandée** exportable en `.webm`
+  - Personnalisation complète : coupes, matières, tailles (`XS` à `4XL`) avec guide des tailles, nomenclature couleurs originale (*Cuivre Lusaka*, *Émeraude Kafue*, *Rouge Turc*, *Rouge Vigne*, *Jaune Safran*, etc.), flocage dos et écusson brodé
+  - **Avis clients vérifiés** (`/api/reviews`, `ProductReviewsSection`) : vraie moyenne en étoiles, badge **Achat vérifié**, réponses officielles de la boutique et formulaire de dépôt d'avis
+- **Tunnel de commande (`/commande`)** :
+  - **Carte bancaire** : Stripe Elements réel (`/api/payments/stripe`)
+  - **Mobile Money (FeexPay API v2 Live)** : `/api/payments/feexpay` + webhook `/api/webhooks/feexpay` — Bénin (MTN MoMo, Moov Money, Celtiis Cash), Côte d'Ivoire (MTN, Orange, Moov), Togo (Mixx/TMoney, Moov), Sénégal (Orange, Free), Congo (MTN), conversion automatique EUR → **FCFA (XOF)**, suivi temps réel du push PIN et traduction claire des messages d'erreur
+  - **Virement bancaire** : coordonnées IBAN/BIC pilotées depuis `/zsadmin`
+  - Codes promo dynamiques, étude de consommation facultative, **carte de félicitations personnalisée** et **reçu officiel imprimable / PDF** (`/confirmation/[token]`)
+- **Espace client (`/compte`)** : inscription / connexion **Supabase Auth**, mot de passe oublié, historique des commandes, bouton *Recommander* et **favoris hybrides** (navigation libre sans compte + fusion automatique dans `public.user_favorites` à la connexion)
+- **Suivi (`/suivi`), SAV (`/sav`), Blog (`/blog`), Ambiance musicale** (synthèse polyphonique lo-fi contrôlable sans lecture auto), **Relance panier abandonné** (`/api/retargeting`), **Icônes réseaux sociaux officielles** en pied de page (Instagram, Facebook, TikTok, WhatsApp, X)
+
+### Back-office sécurisé (`/zsadmin`)
+- **Interface pro** : notifications popup centrées + modales de confirmation (`AdminUIProvider`), zéro `alert()` / `confirm()` natif
+- **Tableau de bord** : CA, commandes récentes, alertes stock faible (réapprovisionnement `+15` en 1 clic) et **Synthèse Étude de consommation** (répartition des motivations d'achat et commentaires clients)
+- **Produits & Stocks** : CRUD complet, upload photos Face/Dos vers **Supabase Storage**, édition prix/stock par variante `SKU`
+- **Couleurs** : nomenclature commerciale + HEX + workflow `Brouillon → Validé → Publié → Archivé`
+- **Commandes** : mise à jour des statuts avec confirmation, notification e-mail client et bouton **Voir le reçu** direct
+- **SAV & Avis clients** : suivi/réponse tickets SAV + modération des avis (Publier / Masquer / Supprimer / Réponse officielle)
+- **Blog & Publication sociale** : création, édition, publication/dépublication d'articles + file de publication sociale avec copie rapide (texte + lien)
+- **Paramètres Boutique** : tarifs et seuil de livraison, frais flocage/écusson, CRUD complet des **codes promo** et relance panier, textes vitrine, ambiance musicale, liens réseaux sociaux pied de page, IBAN/BIC
+- **Utilisateurs & Audit** : journalisation des actions critiques
+
+---
 
 ## Démarrage local
 
 ```bash
 npm install
+npm run typecheck
+npm test
 npm run build
 npm run start
 ```
 
-- **Vitrine Web & Mobile** : `http://localhost:3000`
-- **Back-office sécurisé** : `http://localhost:3000/admin` (identifiants configurables dans `.env.local` : `ADMIN_EMAIL` / `ADMIN_PASSWORD` et `EDITOR_EMAIL` / `EDITOR_PASSWORD` ; par défaut en local : `admin@zambia-store.com` / `ZambiaAdmin2026!`)
+- **Vitrine** : `http://localhost:3000`
+- **Back-office** : `http://localhost:3000/zsadmin`
 
-## 1. Fonctionnalités développées et opérationnelles
+---
 
-### Expérience Web & Mobile responsive
-- Accueil éditorial avec fonds studio réalistes, catégories visuelles, bestsellers et section **Print on Demand** (rotation automatique de designs validés à chaque chargement + préférences explicites effaçables)
-- Catalogue filtrable (recherche, catégorie, taille, couleur, matière, prix max, tri) avec tiroir de filtres mobile (*bottom-sheet*)
-- Fiche produit mobile-first inspirée du parcours vestiaire :
-  - Galerie multi-vues : **Face**, **Dos** (aperçu flocage Nom + Numéro en direct), **Visualisation 3D WebGL** (4 angles rapides + zoom + jauge de grammage), **Vidéo animée brandée** (exportable en `.webm` directement dans le navigateur)
-  - Sélection complète : styles (`Col rond`, `Col V`, `Oversize`, `Polo`), matières (`Coton bio peigné`, `Polyester technique`, `Lin naturel`, `Coton Stretch`, `Coton lourd 260g`, `Coton piqué`), tailles (`XS` → `4XL`) avec guide des tailles, nomenclature couleurs originale (*Rouge Turc*, *Rouge Vigne*, *Jaune Safran*, *Cuivre Lusaka*, *Émeraude Kafue*, etc.)
-  - Gestion dynamique des quantités dans la fiche produit, le panier tiroir latéral, `/panier`, `/commande` et via le bouton *Modifier / Recommander* dans `/compte`
-- Tunnel de commande en 3 étapes (`Panier` → `Livraison & Paiement` → `Confirmation & Reçu`) :
-  - Paiement Carte bancaire (formatage + détection Visa/Mastercard + étape 3D Secure), Mobile Money (Orange, MTN, Airtel, Wave) et Virement bancaire (IBAN/BIC)
-  - Codes promo (`ZAMBIA10`, `ATELIER15`)
-  - Étude de consommation facultative avec consentement + **Carte de félicitations personnalisée** + **Reçu officiel téléchargeable / imprimable**
-- Suivi de commande (`/suivi` par lien sécurisé ou référence + e-mail), Espace client & Favoris (`/compte`), SAV complet avec pièces jointes contrôlées + FAQ (`/sav`), Blog spécialisé bilingue FR/EN (`/blog`), Ambiance musicale contrôlable sans lecture auto, Pages légales (`/legal`)
-- Retargeting paniers abandonnés (`CartRetargetingBanner` + `/api/retargeting`)
+## Variables d'environnement (Vercel / `.env.local`)
 
-### Interface d'administration sécurisée (`/admin`)
-- Tableau de bord (CA, commandes récentes, tickets SAV ouverts, alertes stock faible ≤ 3)
-- **CRUD complet Produits, Prix & Stocks** : créer, modifier (titre, prix de base avec synchronisation variantes, grammage, catégorie, statut, mise en avant), éditer prix/stock par variante (`SKU`) et supprimer
-- **Nomenclature Couleurs** : création, édition en ligne du nom commercial + HEX, workflow `Brouillon → Valider → Publier → Archiver`
-- **Commandes & SAV** : gestion des statuts, notes internes, accès au reçu, réponses aux tickets SAV
-- **Blog, Publication sociale & Audit** : publication d'articles FR/EN, file sociale avec repli partage manuel, utilisateurs et journal d'audit
+Consultez [.env.example](.env.example) pour la liste complète :
 
-## 2. Intégrations complémentaires pour exploitation commerciale à grande échelle
-
-| Domaine | État actuel | Prérequis pour la mise en production finale |
+| Groupe | Variables | Rôle |
 | :--- | :--- | :--- |
-| **Base de données & Auth** | Schéma SQL + RLS prêts (`supabase/schema.sql`), persistance locale active | Renseigner `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` et `NEXT_PUBLIC_DATA_MODE=supabase` |
-| **Paiement réel** | Tunnel complet + `/api/payments` sécurisé sans stockage carte | Brancher un compte marchand réel (Stripe, CinetPay, PayGate ou Mobile Money local) via clés API serveur |
-| **E-mails transactionnels & Relances** | Journalisés côté serveur (`/api/orders`, `/api/retargeting`) | Connecter `RESEND_API_KEY` (ou SendGrid/Brevo) + domaine vérifié SPF/DKIM |
-| **Print-on-Demand & Logistique** | Flux catalogue & personnalisation opérationnels | Connecter l'API du fournisseur textile / atelier d'impression (Printful, Gelato ou atelier local) et tarifs transporteurs par zone |
-| **Modèles 3D `.glb` & Vidéo IA** | Viewer Three.js WebGL + export vidéo animée `.webm` local opérationnels | Fournir les fichiers `.glb/.gltf` définitifs par modèle et, si génération vidéo IA souhaitée, configurer `VIDEO_PROVIDER_API_KEY` |
-| **Publication auto réseaux sociaux** | File de publication + partage manuel en repli dans `/admin` | Comptes professionnels Meta/TikTok/X validés + autorisations API officielles (les groupes Facebook restent soumis aux restrictions API) |
+| **Admin & Session** | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET` | Authentification sécurisée `/zsadmin` |
+| **Supabase** | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_DATA_MODE=supabase` | Base PostgreSQL, Auth clients, Favoris & Storage photos |
+| **Stripe** | `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements par carte bancaire |
+| **FeexPay (MoMo)** | `FEEXPAY_API_KEY`, `FEEXPAY_SHOP_ID`, `FEEXPAY_MODE`, `FEEXPAY_WEBHOOK_SECRET` | Paiements Mobile Money Afrique de l'Ouest & Centrale (XOF) |
+| **E-mails (Resend)** | `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations commande, alertes admin, suivi, SAV & relances panier |
+
+---
 
 ## Vérification
 
 - `npm run typecheck` — Vérification TypeScript stricte
 - `npm test` — Tests unitaires
-- `npm run build` — Build de production Next.js (20 routes + Middleware)
-# ZAMBIA-STORE
+- `npm run build` — Build de production Next.js (30 routes + Middleware)
