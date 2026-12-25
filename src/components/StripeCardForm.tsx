@@ -7,11 +7,19 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
+import { loadStripe, Stripe } from "@stripe/stripe-js";
+import { Loader2, Lock } from "lucide-react";
 
-const stripePromise = loadStripe(
-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
-);
+const stripeCache = new Map<string, Promise<Stripe | null>>();
+
+function getStripePromise(publishableKey: string): Promise<Stripe | null> {
+  let cached = stripeCache.get(publishableKey);
+  if (!cached) {
+    cached = loadStripe(publishableKey);
+    stripeCache.set(publishableKey, cached);
+  }
+  return cached;
+}
 
 interface StripeCardFormProps {
   amountCents: number;
@@ -39,7 +47,6 @@ function StripeCardElement({
   const [errorMessage, setErrorMessage] = useState("");
   const [clientSecretError, setClientSecretError] = useState("");
 
-  // Créer la PaymentIntent côté serveur au montage
   const createPaymentIntent = useCallback(async () => {
     try {
       const res = await fetch("/api/payments/stripe", {
@@ -48,19 +55,21 @@ function StripeCardElement({
         body: JSON.stringify({
           amountCents,
           currency: currency || "eur",
-          customerEmail,
+          customerEmail: customerEmail?.trim() || undefined,
           metadata: { store: "zambia-store" },
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setClientSecretError(err.error || "Impossible de créer le paiement.");
+        setClientSecretError(
+          err.error || "Impossible d'initialiser le paiement par carte."
+        );
         return;
       }
       const data = await res.json();
       setClientSecret(data.clientSecret ?? null);
     } catch (err: any) {
-      setClientSecretError(err.message || "Erreur réseau Stripe.");
+      setClientSecretError(err.message || "Erreur réseau lors du paiement.");
     }
   }, [amountCents, currency, customerEmail]);
 
@@ -70,114 +79,177 @@ function StripeCardElement({
     }
   }, [createPaymentIntent, clientSecret, clientSecretError]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePay = async () => {
     if (!stripe || !elements || !clientSecret) return;
+    const cardElement = elements.getElement(CardElement);
+    if (!cardElement) return;
 
     setProcessing(true);
     setErrorMessage("");
 
     try {
-      const { error } = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: {
-          card: elements.getElement(CardElement)!,
-          billing_details: {
-            email: customerEmail,
+      const { error, paymentIntent } = await stripe.confirmCardPayment(
+        clientSecret,
+        {
+          payment_method: {
+            card: cardElement,
+            billing_details: customerEmail?.trim()
+              ? { email: customerEmail.trim() }
+              : undefined,
           },
-        },
-      });
+        }
+      );
 
       if (error) {
-        setErrorMessage(error.message || "Paiement refusé.");
+        const msg = error.message || "Paiement refusé.";
+        setErrorMessage(msg);
+        onError(msg);
         setProcessing(false);
         return;
       }
 
-      // Paiement réussi
-      onSuccess(
-        (error as any)?.paymentIntent?.id ||
-        (stripe as any)._clientSecret ||
-        clientSecret
-      );
+      if (paymentIntent?.id) {
+        onSuccess(paymentIntent.id);
+      } else {
+        onSuccess(clientSecret.split("_secret_")[0]);
+      }
     } catch (err: any) {
-      setErrorMessage(err.message || "Erreur lors du paiement.");
+      const msg = err.message || "Erreur lors du paiement.";
+      setErrorMessage(msg);
+      onError(msg);
       setProcessing(false);
     }
   };
 
-  if (!stripe) {
-    return null;
+  if (clientSecretError) {
+    return (
+      <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-700">
+        {clientSecretError}
+      </div>
+    );
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {clientSecretError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
-          {clientSecretError}
-        </div>
-      )}
-      {!clientSecretError && clientSecret && (
-        <>
-          <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <label className="text-xs font-bold text-zinc-800 block mb-2">
-              {label || "Carte bancaire (Stripe)"}
-            </label>
-            <CardElement
-              options={{
-                style: {
-                  base: {
-                    fontSize: "16px",
-                    color: "#0f172a",
-                    fontFamily: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
-                    "::placeholder": {
-                      color: "#94a3b8",
-                    },
-                  },
-                  invalid: {
-                    color: "#dc2626",
-                    iconColor: "#dc2626",
-                  },
-                },
-              }}
-              className="w-full min-h-[44px] rounded-xl border border-zinc-300/90 bg-white/95 px-3.5 py-2.5 text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-950/10"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={processing || disabled}
-            className="btn-primary w-full py-3 uppercase tracking-wider"
-          >
-            {processing
-              ? "Paiement en cours…"
-              : label ? `Payer ${label}` : "Payer par carte"}
-          </button>
-          {errorMessage && (
-            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
-              {errorMessage}
-            </div>
-          )}
-        </>
-      )}
-      {!clientSecret && !clientSecretError && (
-        <div className="flex items-center justify-center py-4 text-sm text-zinc-500">
-          Préparation du paiement…
-        </div>
-      )}
-    </form>
-  );
-}
-
-export function StripeCardForm(props: StripeCardFormProps) {
-  if (!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
+  if (!stripe || !clientSecret) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        Stripe n'est pas configuré. Ajoutez <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> et <code>STRIPE_SECRET_KEY</code> dans les variables d'environnement.
+      <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 py-6 text-xs text-zinc-500">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Préparation du paiement sécurisé…</span>
       </div>
     );
   }
 
   return (
-    <Elements stripe={stripePromise}>
+    <div className="mt-4 space-y-3">
+      <div className="rounded-xl border border-zinc-200 bg-white p-4">
+        <label className="mb-2 block text-xs font-bold text-zinc-800">
+          Informations de carte bancaire
+        </label>
+        <div className="rounded-xl border border-zinc-300/90 bg-white px-3.5 py-3 transition focus-within:border-zinc-950 focus-within:ring-2 focus-within:ring-zinc-950/10">
+          <CardElement
+            options={{
+              hidePostalCode: true,
+              style: {
+                base: {
+                  fontSize: "15px",
+                  color: "#09090b",
+                  fontFamily:
+                    'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+                  "::placeholder": {
+                    color: "#a1a1aa",
+                  },
+                },
+                invalid: {
+                  color: "#dc2626",
+                  iconColor: "#dc2626",
+                },
+              },
+            }}
+          />
+        </div>
+      </div>
+
+      {errorMessage && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={handlePay}
+        disabled={processing || disabled}
+        className="btn-primary w-full py-3 uppercase tracking-wider"
+      >
+        {processing ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Paiement en cours…</span>
+          </>
+        ) : (
+          <>
+            <Lock className="h-4 w-4" />
+            <span>{label ? `Payer ${label}` : "Payer par carte"}</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function StripeCardForm(props: StripeCardFormProps) {
+  const envKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
+  const [publishableKey, setPublishableKey] = useState<string>(envKey);
+  const [loadingConfig, setLoadingConfig] = useState<boolean>(!envKey);
+  const [unavailable, setUnavailable] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (envKey) return;
+    let active = true;
+    fetch("/api/payments/stripe", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (data?.configured && data?.publishableKey) {
+          setPublishableKey(data.publishableKey);
+        } else {
+          setUnavailable(true);
+        }
+      })
+      .catch(() => {
+        if (active) setUnavailable(true);
+      })
+      .finally(() => {
+        if (active) setLoadingConfig(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [envKey]);
+
+  if (loadingConfig) {
+    return (
+      <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 py-6 text-xs text-zinc-500">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Chargement du module de paiement…</span>
+      </div>
+    );
+  }
+
+  if (unavailable || !publishableKey) {
+    return (
+      <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+        <p className="font-semibold">
+          Le paiement par carte bancaire est temporairement indisponible.
+        </p>
+        <p className="mt-1 text-amber-800/80">
+          Vous pouvez finaliser votre commande par Mobile Money ou virement bancaire.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Elements stripe={getStripePromise(publishableKey)}>
       <StripeCardElement {...props} />
     </Elements>
   );

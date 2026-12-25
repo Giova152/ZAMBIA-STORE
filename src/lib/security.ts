@@ -51,15 +51,19 @@ export function sanitizeInput(input: string): string {
 export function validateStripeKeys(): {
   hasPublishable: boolean;
   hasSecret: boolean;
+  publishableKey: string | null;
   publishablePrefix: string | null;
   secretPrefix: string | null;
 } {
-  const publishable = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+  const publishable =
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ||
+    process.env.STRIPE_PUBLISHABLE_KEY;
   const secret = process.env.STRIPE_SECRET_KEY;
 
   return {
     hasPublishable: Boolean(publishable && publishable.startsWith("pk_")),
     hasSecret: Boolean(secret && secret.startsWith("sk_")),
+    publishableKey: publishable && publishable.startsWith("pk_") ? publishable : null,
     publishablePrefix: publishable ? publishable.slice(0, 8) : null,
     secretPrefix: secret ? secret.slice(0, 8) : null,
   };

@@ -33,6 +33,14 @@ function getStripe(): Stripe {
   return stripe;
 }
 
+export async function GET() {
+  const keys = validateStripeKeys();
+  return NextResponse.json({
+    configured: keys.hasPublishable && keys.hasSecret,
+    publishableKey: keys.hasPublishable ? keys.publishableKey : null,
+  });
+}
+
 export async function POST(req: NextRequest) {
   const keys = validateStripeKeys();
 
