@@ -522,7 +522,7 @@ export async function POST(req: NextRequest) {
           status: isGroup ? "manual_fallback" : "simulated_sent",
           note: isGroup
             ? "Restriction API groupes : partage manuel / copier le lien activé en repli."
-            : "Envoi simulé (mode démo). Connectez les clés API officielles dans .env pour publier en production.",
+            : "Publication enregistrée en file d'attente. Connectez votre webhook social pour diffusion automatique.",
           createdAt: now,
         };
         store.socialQueue.unshift(item);

@@ -61,8 +61,8 @@ export function VideoDemoPreview({
       img: frontImageUrl,
       zoomClass: "scale-110 translate-y-2",
       badge: "04 / ZAMBIA STORE",
-      captionFr: "Édition 2026 • Disponible en XS → XXXL",
-      captionEn: "2026 Edition • Available XS → XXXL",
+      captionFr: "Édition 2026 • Disponible du XS au XXXL",
+      captionEn: "2026 Edition • Available XS to XXXL",
     },
   ];
 

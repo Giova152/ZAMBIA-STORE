@@ -23,7 +23,7 @@ export function CartRetargetingBanner() {
     pathname.startsWith("/commande") ||
     pathname.startsWith("/confirmation") ||
     pathname.startsWith("/zsadmin") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/zsadmin");
 
   useEffect(() => {
     if (cartCount === 0 || isExcludedRoute || dismissed) {
