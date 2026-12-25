@@ -302,6 +302,56 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [favorites, hydrated]);
 
+  // Synchronisation hybride des favoris avec Supabase (public.user_favorites) dès connexion client
+  useEffect(() => {
+    if (!hydrated || !currentUser) return;
+    const sb = getSupabaseBrowserClient();
+    if (!sb) return;
+    // Vérifier que l'ID est bien un UUID Supabase Auth
+    if (!/^[0-9a-f-]{36}$/i.test(currentUser.id)) return;
+
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await sb
+          .from("user_favorites")
+          .select("product_id")
+          .eq("user_id", currentUser.id);
+        if (error || !active) return;
+
+        const remoteIds = (data || []).map((r: { product_id: string }) => r.product_id);
+        let localIds: string[] = [];
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.favorites);
+          if (raw) localIds = JSON.parse(raw);
+        } catch {}
+
+        const merged = Array.from(new Set([...remoteIds, ...localIds]));
+        const toUpload = localIds.filter((id) => !remoteIds.includes(id));
+
+        if (toUpload.length > 0) {
+          await sb.from("user_favorites").upsert(
+            toUpload.map((product_id) => ({
+              user_id: currentUser.id,
+              product_id,
+            })),
+            { onConflict: "user_id,product_id" }
+          );
+        }
+
+        if (active) {
+          setFavorites(merged);
+        }
+      } catch {
+        // Fallback silencieux sur favoris locaux
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser, hydrated]);
+
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
     try {
@@ -352,11 +402,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
   }, []);
 
-  const toggleFavorite = useCallback((productId: string) => {
-    setFavorites((prev) =>
-      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
-    );
-  }, []);
+  const toggleFavorite = useCallback(
+    (productId: string) => {
+      setFavorites((prev) => {
+        const exists = prev.includes(productId);
+        const next = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+
+        const sb = getSupabaseBrowserClient();
+        if (sb && currentUser && /^[0-9a-f-]{36}$/i.test(currentUser.id)) {
+          if (exists) {
+            sb.from("user_favorites")
+              .delete()
+              .eq("user_id", currentUser.id)
+              .eq("product_id", productId)
+              .then(() => undefined, () => undefined);
+          } else {
+            sb.from("user_favorites")
+              .upsert(
+                { user_id: currentUser.id, product_id: productId },
+                { onConflict: "user_id,product_id" }
+              )
+              .then(() => undefined, () => undefined);
+          }
+        }
+
+        return next;
+      });
+    },
+    [currentUser]
+  );
 
   const setPreferredCategory = useCallback((cat: ProductCategory | null) => {
     setPreferredCategoryState(cat);
