@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, Send, Star, Trash2 } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2, Star, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { Product, ProductReview, ReviewStatus } from "@/types/store";
 
@@ -257,7 +257,6 @@ export function AdminReviews() {
                     }
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                   >
-                    <Send className="h-3.5 w-3.5" />
                     Enregistrer la réponse
                   </button>
                 </div>

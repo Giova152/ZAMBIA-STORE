@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Paperclip,
   Search,
-  Send,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, getTicketStatusLabel } from "@/lib/format";
@@ -296,7 +295,6 @@ export default function SavPage() {
             </div>
 
             <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto">
-              <Send className="h-4 w-4" />
               {submitting ? "..." : locale === "fr" ? "Envoyer la demande SAV" : "Submit ticket"}
             </button>
           </form>
