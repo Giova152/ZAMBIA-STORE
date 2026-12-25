@@ -30,6 +30,11 @@
     background-size: cover;
     background-position: center top;
     background-attachment: scroll;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.025em;
   }
 
   @media (min-width: 1024px) {

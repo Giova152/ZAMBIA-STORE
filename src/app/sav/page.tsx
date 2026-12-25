@@ -155,7 +155,7 @@ export default function SavPage() {
           </p>
         </div>
         <Link href="/suivi" className="btn-secondary text-xs">
-          {locale === "fr" ? "Suivre une commande →" : "Track an order →"}
+          {locale === "fr" ? "Suivre une commande" : "Track an order"}
         </Link>
       </div>
 

@@ -195,7 +195,7 @@ export default function HomePage() {
             href="/catalogue"
             className="text-xs font-bold uppercase tracking-wider text-copper-600 hover:underline"
           >
-            {t.home.viewAll} →
+            {t.home.viewAll}
           </Link>
         </div>
 
@@ -343,7 +343,7 @@ export default function HomePage() {
               href="/blog"
               className="text-xs font-bold uppercase tracking-wider text-copper-600 hover:underline"
             >
-              {locale === "fr" ? "Tous les articles →" : "All articles →"}
+              {locale === "fr" ? "Tous les articles" : "All articles"}
             </Link>
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">
