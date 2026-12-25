@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import {
   appendAuditLog,
   readStoreAsync,
@@ -7,6 +8,35 @@ import {
 } from "@/lib/store-server";
 import { checkFeexPayStatus, getFeexPayConfig } from "@/lib/feexpay";
 import { sendOrderStatusUpdateEmail } from "@/lib/email";
+
+function verifyFeexPaySignature(rawBody: string, req: NextRequest): boolean {
+  const secret = process.env.FEEXPAY_WEBHOOK_SECRET?.trim();
+  if (!secret) return true;
+
+  const headerSig =
+    req.headers.get("x-feexpay-signature") ||
+    req.headers.get("feexpay-signature") ||
+    req.headers.get("x-webhook-signature") ||
+    "";
+
+  // Si aucun en-tête de signature n'est transmis par FeexPay, on s'appuie sur la double vérification API ci-dessous
+  if (!headerSig) return true;
+
+  const cleanSig = headerSig.replace(/^sha256=/i, "").trim();
+  const expectedHex = crypto
+    .createHmac("sha256", secret)
+    .update(rawBody, "utf8")
+    .digest("hex");
+
+  try {
+    const a = Buffer.from(cleanSig, "utf8");
+    const b = Buffer.from(expectedHex, "utf8");
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Webhook serveur-à-serveur FeexPay (POST /api/webhooks/feexpay)
@@ -17,7 +47,17 @@ import { sendOrderStatusUpdateEmail } from "@/lib/email";
  */
 export async function POST(req: NextRequest) {
   try {
-    const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    const rawBody = await req.text();
+    if (!verifyFeexPaySignature(rawBody, req)) {
+      return NextResponse.json({ error: "Signature webhook invalide" }, { status: 401 });
+    }
+
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      payload = null;
+    }
     if (!payload) {
       return NextResponse.json({ error: "Payload JSON invalide" }, { status: 400 });
     }
