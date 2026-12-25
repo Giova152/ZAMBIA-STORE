@@ -10,16 +10,16 @@ interface TicketRow {
   customerName: string;
   customerEmail: string;
   subject: string;
-  status: "open" | "in_progress" | "resolved" | "closed";
+  status: string;
   createdAt: string;
   messageCount: number;
 }
 
 const STATUS_OPTIONS = [
-  { id: "open", label: "Ouvert", color: "text-zinc-600 bg-zinc-100" },
-  { id: "in_progress", label: "En cours", color: "text-copper-600 bg-copper-100" },
-  { id: "resolved", label: "Résolu", color: "text-emeraldBrand-600 bg-emeraldBrand-100" },
-  { id: "closed", label: "Fermé", color: "text-zinc-400 bg-zinc-100" },
+  { id: "nouveau", label: "Nouveau", color: "text-zinc-700 bg-zinc-100" },
+  { id: "en_cours", label: "En cours", color: "text-copper-700 bg-copper-100" },
+  { id: "reponse_envoyee", label: "Réponse envoyée", color: "text-emerald-700 bg-emerald-100" },
+  { id: "cloture", label: "Clôturé", color: "text-zinc-500 bg-zinc-100" },
 ];
 
 export function AdminTickets() {
@@ -37,14 +37,14 @@ export function AdminTickets() {
         const json = await res.json();
         setTickets(
           (json.tickets || []).map((t: any) => ({
-            id: t.id,
-            number: t.number,
-            customerName: t.customerName,
-            customerEmail: t.customerEmail,
-            subject: t.subject,
-            status: t.status,
-            createdAt: t.createdAt,
-            messageCount: t.messages?.length ?? 0,
+            id: String(t.id || ""),
+            number: String(t.ticketNumber || t.number || "SAV"),
+            customerName: String(t.requesterName || t.customerName || "Client"),
+            customerEmail: String(t.requesterEmail || t.customerEmail || ""),
+            subject: String(t.subject || ""),
+            status: String(t.status || "nouveau"),
+            createdAt: String(t.createdAt || ""),
+            messageCount: Array.isArray(t.messages) ? t.messages.length : 0,
           }))
         );
       }
@@ -92,11 +92,15 @@ export function AdminTickets() {
     }
   };
 
-  const statusConfig: Record<TicketRow["status"], { label: string; className: string }> = {
-    open: { label: "Ouvert", className: "text-zinc-600 bg-zinc-100" },
-    in_progress: { label: "En cours", className: "text-copper-600 bg-copper-100" },
-    resolved: { label: "Résolu", className: "text-emeraldBrand-600 bg-emeraldBrand-100" },
-    closed: { label: "Fermé", className: "text-zinc-400 bg-zinc-100" },
+  const statusConfig: Record<string, { label: string; className: string }> = {
+    nouveau: { label: "Nouveau", className: "text-zinc-700 bg-zinc-100" },
+    en_cours: { label: "En cours", className: "text-copper-700 bg-copper-100" },
+    reponse_envoyee: { label: "Réponse envoyée", className: "text-emerald-700 bg-emerald-100" },
+    cloture: { label: "Clôturé", className: "text-zinc-500 bg-zinc-100" },
+    open: { label: "Nouveau", className: "text-zinc-700 bg-zinc-100" },
+    in_progress: { label: "En cours", className: "text-copper-700 bg-copper-100" },
+    resolved: { label: "Réponse envoyée", className: "text-emerald-700 bg-emerald-100" },
+    closed: { label: "Clôturé", className: "text-zinc-500 bg-zinc-100" },
   };
 
   if (loading) {

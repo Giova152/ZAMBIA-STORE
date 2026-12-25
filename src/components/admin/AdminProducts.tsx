@@ -91,9 +91,9 @@ export function AdminProducts() {
     return products.filter((p) => {
       const q = query.toLowerCase();
       const matchQuery =
-        p.title.toLowerCase().includes(q) ||
-        p.titleEn.toLowerCase().includes(q) ||
-        p.subtitle.toLowerCase().includes(q);
+        String(p.title || "").toLowerCase().includes(q) ||
+        String(p.titleEn || "").toLowerCase().includes(q) ||
+        String(p.subtitle || "").toLowerCase().includes(q);
       const matchCat =
         categoryFilter === "all" || p.category === categoryFilter;
       return matchQuery && matchCat;

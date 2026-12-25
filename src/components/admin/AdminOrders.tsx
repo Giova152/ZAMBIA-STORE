@@ -45,16 +45,16 @@ export function AdminOrders() {
         const json = await res.json();
         setOrders(
           (json.orders || []).map((o: any) => ({
-            id: o.id,
-            reference: o.reference,
-            trackingToken: o.trackingToken || "",
-            customerName: o.customerName,
-            customerEmail: o.customerEmail,
-            totalCents: o.totalCents,
-            status: o.status,
-            createdAt: o.createdAt,
-            itemsCount: o.items?.length ?? 0,
-            paymentMethod: o.paymentMethod ?? "—",
+            id: String(o.id || ""),
+            reference: String(o.reference || ""),
+            trackingToken: String(o.trackingToken || ""),
+            customerName: String(o.customerName || ""),
+            customerEmail: String(o.customerEmail || ""),
+            totalCents: Number(o.totalCents || 0),
+            status: String(o.status || "payee"),
+            createdAt: String(o.createdAt || ""),
+            itemsCount: Array.isArray(o.items) ? o.items.length : 0,
+            paymentMethod: String(o.paymentMethod || "—"),
             paymentRef: o.paymentRef,
           }))
         );

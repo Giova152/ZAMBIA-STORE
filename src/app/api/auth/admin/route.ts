@@ -16,7 +16,7 @@ const attempts = new Map<string, { count: number; resetAt: number }>();
 export async function GET(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
-    return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+    return NextResponse.json({ authenticated: false, user: null }, { status: 200 });
   }
   return NextResponse.json({
     authenticated: true,

@@ -50,12 +50,12 @@ export function AdminAudit() {
         const json = await res.json();
         setLogs(
           (json.auditLogs || []).map((l: any) => ({
-            id: l.id,
-            userEmail: l.userEmail,
-            userRole: l.userRole,
-            action: l.action,
-            detail: l.detail,
-            createdAt: l.createdAt,
+            id: String(l.id || ""),
+            userEmail: String(l.actorEmail || l.userEmail || "système"),
+            userRole: String(l.entityType || l.userRole || "admin"),
+            action: String(l.action || ""),
+            detail: String(l.details || l.detail || ""),
+            createdAt: String(l.createdAt || ""),
           }))
         );
       }
