@@ -12,7 +12,10 @@ interface ColorRow {
   status: "draft" | "validated" | "published" | "archived";
 }
 
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
+
 export function AdminColors() {
+  const { toast, confirmAction } = useAdminUI();
   const [colors, setColors] = useState<ColorRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -63,13 +66,14 @@ export function AdminColors() {
       });
       if (res.ok) {
         await fetchColors();
+        toast.success(successMsg);
         return true;
       }
       const json = await res.json().catch(() => ({}));
-      alert(json.error || "Action refusée.");
+      toast.error(json.error || "Action refusée.");
       return false;
     } catch {
-      alert("Erreur réseau.");
+      toast.error("Erreur réseau.");
       return false;
     }
   };
@@ -133,8 +137,13 @@ export function AdminColors() {
   };
 
   const handleDelete = async (color: ColorRow) => {
-    if (window.confirm(`Supprimer le coloris "${color.commercialName}" ?`)) {
-      // L'API n'a pas d'action delete_color explicite, on archive
+    const ok = await confirmAction({
+      title: `Archiver le coloris « ${color.commercialName} »`,
+      description: "Ce coloris ne sera plus visible sur la boutique publique.",
+      confirmLabel: "Archiver",
+      danger: true,
+    });
+    if (ok) {
       await handleChangeStatus(color, "archived");
     }
   };

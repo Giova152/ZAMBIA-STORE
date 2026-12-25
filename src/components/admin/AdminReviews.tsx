@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, Star, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { Product, ProductReview, ReviewStatus } from "@/types/store";
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 export function AdminReviews() {
+  const { toast, confirmAction } = useAdminUI();
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +67,9 @@ export function AdminReviews() {
       });
       if (res.ok) {
         await loadData();
+        toast.success("Avis mis à jour.");
+      } else {
+        toast.error("Impossible de mettre à jour cet avis.");
       }
     } finally {
       setBusyId(null);
@@ -72,7 +77,13 @@ export function AdminReviews() {
   };
 
   const deleteReview = async (reviewId: string) => {
-    if (!window.confirm("Supprimer définitivement cet avis ?")) return;
+    const ok = await confirmAction({
+      title: "Supprimer cet avis",
+      description: "Cette action est définitive.",
+      confirmLabel: "Supprimer",
+      danger: true,
+    });
+    if (!ok) return;
     setBusyId(reviewId);
     try {
       const res = await fetch("/api/admin", {
@@ -82,6 +93,9 @@ export function AdminReviews() {
       });
       if (res.ok) {
         await loadData();
+        toast.success("Avis supprimé.");
+      } else {
+        toast.error("Impossible de supprimer cet avis.");
       }
     } finally {
       setBusyId(null);

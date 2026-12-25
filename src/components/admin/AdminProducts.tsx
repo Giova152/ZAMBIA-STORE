@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice, getStyleLabel } from "@/lib/format";
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 const STYLES: Array<{ id: string; label: string }> = [
   { id: "col_rond", label: "Col rond" },
@@ -63,6 +64,7 @@ interface ProductRow {
 
 export function AdminProducts() {
   const { locale, refreshCatalog } = useStore();
+  const { toast, confirmAction } = useAdminUI();
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -152,13 +154,14 @@ export function AdminProducts() {
       if (res.ok) {
         await fetchProducts();
         await refreshCatalog();
+        toast.success(successMsg);
         return true;
       }
       const json = await res.json().catch(() => ({}));
-      alert(json.error || "Action refusée.");
+      toast.error(json.error || "Action refusée.");
       return false;
     } catch {
-      alert("Erreur réseau.");
+      toast.error("Erreur réseau.");
       return false;
     }
   };
@@ -226,14 +229,16 @@ export function AdminProducts() {
   };
 
   const handleDelete = async (product: ProductRow) => {
-    if (
-      window.confirm(
-        `Supprimer définitivement "${product.title}" et ses variantes ?`
-      )
-    ) {
+    const ok = await confirmAction({
+      title: `Supprimer « ${product.title} »`,
+      description: "Le produit et toutes ses variantes seront définitivement supprimés.",
+      confirmLabel: "Supprimer",
+      danger: true,
+    });
+    if (ok) {
       await handleAction(
         { action: "delete_product", productId: product.id },
-        `Produit "${product.title}" supprimé.`
+        `Produit « ${product.title} » supprimé.`
       );
     }
   };

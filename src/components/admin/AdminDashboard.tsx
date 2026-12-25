@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
 import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
 import { ConsumerStudyAnswer, OrderStatus } from "@/types/store";
 
@@ -35,6 +36,7 @@ const STATUS_BADGE: Record<string, string> = {
 export function AdminDashboard() {
   const router = useRouter();
   const { locale, refreshCatalog } = useStore();
+  const { toast, confirmAction } = useAdminUI();
   const [stats, setStats] = useState<{
     totalOrders: number;
     demoRevenueCents: number;
@@ -153,9 +155,15 @@ export function AdminDashboard() {
     fetchStats();
   }, [fetchStats]);
 
-  const handleRestock = (variantId: string, sku: string) => {
-    if (window.confirm(`Réapprovisionner la variante ${sku} (+15 unités) ?`)) {
-      fetch("/api/admin", {
+  const handleRestock = async (variantId: string, sku: string) => {
+    const ok = await confirmAction({
+      title: "Réapprovisionner le stock",
+      description: `Ajouter 15 unités à la variante ${sku} ?`,
+      confirmLabel: "Réapprovisionner (+15)",
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -163,14 +171,16 @@ export function AdminDashboard() {
           variantId,
           stock: 15,
         }),
-      })
-        .then(async (r) => {
-          if (r.ok) {
-            await fetchStats();
-            await refreshCatalog();
-          }
-        })
-        .catch(() => {});
+      });
+      if (res.ok) {
+        await fetchStats();
+        await refreshCatalog();
+        toast.success(`Stock mis à jour pour ${sku} (+15).`);
+      } else {
+        toast.error("Impossible de mettre à jour le stock.");
+      }
+    } catch {
+      toast.error("Erreur réseau.");
     }
   };
 

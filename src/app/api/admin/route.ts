@@ -130,9 +130,39 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     internalNotes: z.string().max(1000).optional(),
   }),
   z.object({
+    action: z.literal("update_order_status"),
+    orderId: z.string(),
+    status: z.enum([
+      "brouillon",
+      "en_attente_paiement",
+      "payee",
+      "en_preparation",
+      "expediee",
+      "livree",
+      "annulee",
+      "remboursee",
+    ]),
+    internalNotes: z.string().max(1000).optional(),
+  }),
+  z.object({
     action: z.literal("reply_ticket"),
     ticketId: z.string(),
     status: z.enum(["nouveau", "en_cours", "reponse_envoyee", "cloture"]),
+    replyBody: z.string().max(2000).optional(),
+  }),
+  z.object({
+    action: z.literal("update_ticket_status"),
+    ticketId: z.string(),
+    status: z.enum([
+      "nouveau",
+      "en_cours",
+      "reponse_envoyee",
+      "cloture",
+      "open",
+      "in_progress",
+      "resolved",
+      "closed",
+    ]),
     replyBody: z.string().max(2000).optional(),
   }),
   z.object({
@@ -155,6 +185,17 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     contentEn: z.string().min(20).max(4000),
     category: z.enum(["classique", "oversize", "entretien", "atelier"]),
     published: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("update_post"),
+    postId: z.string(),
+    published: z.boolean().optional(),
+    titleFr: z.string().min(2).max(160).optional(),
+    excerptFr: z.string().min(2).max(320).optional(),
+  }),
+  z.object({
+    action: z.literal("delete_post"),
+    postId: z.string(),
   }),
   z.object({
     action: z.literal("queue_social"),
@@ -212,7 +253,7 @@ export async function POST(req: NextRequest) {
     // Content manager can only create blog posts & queue social items
     if (
       actor.role === "content_manager" &&
-      !["create_post", "queue_social"].includes(input.action)
+      !["create_post", "update_post", "delete_post", "queue_social"].includes(input.action)
     ) {
       return NextResponse.json(
         { error: "Votre rôle Gestionnaire de contenu ne permet pas cette action." },
@@ -414,6 +455,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ color });
       }
 
+      case "update_order_status":
       case "update_order": {
         const order = store.orders.find((o) => o.id === input.orderId);
         if (!order) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
@@ -451,10 +493,21 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ order });
       }
 
+      case "update_ticket_status":
       case "reply_ticket": {
         const ticket = store.tickets.find((t) => t.id === input.ticketId);
         if (!ticket) return NextResponse.json({ error: "Ticket introuvable" }, { status: 404 });
-        ticket.status = input.status as TicketStatus;
+        const statusMap: Record<string, TicketStatus> = {
+          open: "nouveau",
+          in_progress: "en_cours",
+          resolved: "reponse_envoyee",
+          closed: "cloture",
+          nouveau: "nouveau",
+          en_cours: "en_cours",
+          reponse_envoyee: "reponse_envoyee",
+          cloture: "cloture",
+        };
+        ticket.status = statusMap[input.status] || "en_cours";
         ticket.updatedAt = now;
         if (input.replyBody?.trim()) {
           ticket.messages.push({
@@ -557,6 +610,38 @@ export async function POST(req: NextRequest) {
         });
         await writeStoreAsync(store);
         return NextResponse.json({ post });
+      }
+
+      case "update_post": {
+        const post = store.posts.find((p) => p.id === input.postId);
+        if (!post) return NextResponse.json({ error: "Article introuvable" }, { status: 404 });
+        if (typeof input.published === "boolean") post.published = input.published;
+        if (input.titleFr) post.fr.title = input.titleFr.trim();
+        if (input.excerptFr) post.fr.excerpt = input.excerptFr.trim();
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "post.updated",
+          entityType: "post",
+          entityId: post.slug,
+          details: `Article "${post.fr.title}" (${post.published ? "publié" : "brouillon"})`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ post });
+      }
+
+      case "delete_post": {
+        const idx = store.posts.findIndex((p) => p.id === input.postId);
+        if (idx === -1) return NextResponse.json({ error: "Article introuvable" }, { status: 404 });
+        const [removed] = store.posts.splice(idx, 1);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "post.deleted",
+          entityType: "post",
+          entityId: removed.slug,
+          details: `Suppression de l'article "${removed.fr.title}"`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ deleted: true });
       }
 
       case "queue_social": {

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { MessageSquare, Search, Clock, CheckCircle2, X } from "lucide-react";
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 interface TicketRow {
   id: string;
@@ -22,6 +23,7 @@ const STATUS_OPTIONS = [
 ];
 
 export function AdminTickets() {
+  const { toast } = useAdminUI();
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -80,12 +82,13 @@ export function AdminTickets() {
       });
       if (res.ok) {
         await fetchTickets();
+        toast.success(`Statut du ticket ${ticket.number} mis à jour.`);
       } else {
         const json = await res.json().catch(() => ({}));
-        alert(json.error || "Échec de la mise à jour.");
+        toast.error(json.error || "Échec de la mise à jour.");
       }
     } catch {
-      alert("Erreur réseau.");
+      toast.error("Erreur réseau.");
     }
   };
 

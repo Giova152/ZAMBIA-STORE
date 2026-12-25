@@ -13,7 +13,10 @@ interface BlogPostRow {
   readingTimeMin: number;
 }
 
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
+
 export function AdminContent() {
+  const { toast, confirmAction } = useAdminUI();
   const [posts, setPosts] = useState<BlogPostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -69,12 +72,39 @@ export function AdminContent() {
       });
       if (res.ok) {
         await fetchPosts();
+        toast.success(published ? `Article « ${post.titleFr} » publié.` : `Article « ${post.titleFr} » mis en brouillon.`);
       } else {
         const json = await res.json().catch(() => ({}));
-        alert(json.error || "Échec de la mise à jour.");
+        toast.error(json.error || "Échec de la mise à jour.");
       }
     } catch {
-      alert("Erreur réseau.");
+      toast.error("Erreur réseau.");
+    }
+  };
+
+  const handleDeletePost = async (post: BlogPostRow) => {
+    const ok = await confirmAction({
+      title: `Supprimer l'article « ${post.titleFr} »`,
+      description: "L'article sera retiré définitivement du Journal ZAMBIA.",
+      confirmLabel: "Supprimer",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_post", postId: post.id }),
+      });
+      if (res.ok) {
+        await fetchPosts();
+        toast.success(`Article « ${post.titleFr} » supprimé.`);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        toast.error(json.error || "Impossible de supprimer l'article.");
+      }
+    } catch {
+      toast.error("Erreur réseau.");
     }
   };
 
@@ -166,16 +196,10 @@ export function AdminContent() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(`Supprimer l'article "${p.titleFr}" ?`)
-                      ) {
-                        // TODO: appel API delete_post
-                      }
-                    }}
-                    className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100"
+                    onClick={() => handleDeletePost(p)}
+                    className="inline-flex items-center rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100"
                   >
-                    <Trash2 className="h-3 w-3 mr-1" />
+                    <Trash2 className="mr-1 h-3 w-3" />
                     Suppr.
                   </button>
                 </div>

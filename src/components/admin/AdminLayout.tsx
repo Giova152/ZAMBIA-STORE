@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AdminLogin } from "./AdminLogin";
+import { AdminUIProvider } from "./AdminUIProvider";
 
 interface AdminUser {
   id: string;
@@ -112,6 +113,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   }
 
   return (
+    <AdminUIProvider>
     <div className="font-admin flex h-screen overflow-hidden bg-[#F7F7F8]">
       {/* Mobile backdrop */}
       {sidebarOpen && (
@@ -231,5 +233,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         </main>
       </div>
     </div>
+    </AdminUIProvider>
   );
 }

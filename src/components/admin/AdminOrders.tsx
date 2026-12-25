@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShoppingCart, Search, Filter, Package, Truck, ShieldCheck } from "lucide-react";
 import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
+import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 interface OrderRow {
   id: string;
@@ -17,14 +18,17 @@ interface OrderRow {
 }
 
 const STATUS_OPTIONS = [
-  { id: "pending", label: "En attente" },
-  { id: "confirmed", label: "Confirmée" },
-  { id: "shipped", label: "Expédiée" },
-  { id: "delivered", label: "Livrée" },
-  { id: "cancelled", label: "Annulée" },
+  { id: "en_attente_paiement", label: "En attente paiement" },
+  { id: "payee", label: "Payée" },
+  { id: "en_preparation", label: "En préparation" },
+  { id: "expediee", label: "Expédiée" },
+  { id: "livree", label: "Livrée" },
+  { id: "annulee", label: "Annulée" },
+  { id: "remboursee", label: "Remboursée" },
 ];
 
 export function AdminOrders() {
+  const { toast } = useAdminUI();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -84,12 +88,13 @@ export function AdminOrders() {
       });
       if (res.ok) {
         await fetchOrders();
+        toast.success(`Statut de la commande ${order.reference} mis à jour.`);
       } else {
         const json = await res.json().catch(() => ({}));
-        alert(json.error || "Échec de la mise à jour.");
+        toast.error(json.error || "Échec de la mise à jour.");
       }
     } catch {
-      alert("Erreur réseau.");
+      toast.error("Erreur réseau.");
     }
   };
 
