@@ -71,3 +71,7 @@
 .input-field {
   @apply w-full min-h-[44px] rounded-xl border border-zinc-300/90 bg-white/95 px-3.5 py-2.5 text-[16px] sm:text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-950/10;
 }
+
+.font-admin {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

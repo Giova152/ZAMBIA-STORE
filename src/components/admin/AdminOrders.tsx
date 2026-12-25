@@ -1,0 +1,223 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { ShoppingCart, Search, Filter, Package, Truck, ShieldCheck } from "lucide-react";
+import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
+
+interface OrderRow {
+  id: string;
+  reference: string;
+  customerName: string;
+  customerEmail: string;
+  totalCents: number;
+  status: string;
+  createdAt: string;
+  itemsCount: number;
+  paymentMethod: string;
+}
+
+const STATUS_OPTIONS = [
+  { id: "pending", label: "En attente" },
+  { id: "confirmed", label: "Confirmée" },
+  { id: "shipped", label: "Expédiée" },
+  { id: "delivered", label: "Livrée" },
+  { id: "cancelled", label: "Annulée" },
+];
+
+export function AdminOrders() {
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setOrders(
+          (json.orders || []).map((o: any) => ({
+            id: o.id,
+            reference: o.reference,
+            customerName: o.customerName,
+            customerEmail: o.customerEmail,
+            totalCents: o.totalCents,
+            status: o.status,
+            createdAt: o.createdAt,
+            itemsCount: o.items?.length ?? 0,
+            paymentMethod: o.paymentMethod ?? "—",
+          }))
+        );
+      }
+    } catch {
+      // Ignorer
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const filtered = orders.filter((o) => {
+    const q = query.toLowerCase();
+    const matchQuery =
+      o.reference.toLowerCase().includes(q) ||
+      o.customerName.toLowerCase().includes(q) ||
+      o.customerEmail.toLowerCase().includes(q);
+    const matchStatus = statusFilter === "all" || o.status === statusFilter;
+    return matchQuery && matchStatus;
+  });
+
+  const handleStatusChange = async (order: OrderRow, newStatus: string) => {
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_order_status",
+          orderId: order.id,
+          status: newStatus,
+        }),
+      });
+      if (res.ok) {
+        await fetchOrders();
+      } else {
+        const json = await res.json().catch(() => ({}));
+        alert(json.error || "Échec de la mise à jour.");
+      }
+    } catch {
+      alert("Erreur réseau.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="font-admin flex flex-col items-center justify-center py-20 text-center">
+        <p className="text-sm text-zinc-600">Chargement des commandes…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="font-admin space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl font-bold text-zinc-950">
+            Gestion des commandes ({filtered.length})
+          </h2>
+          <p className="text-sm text-zinc-500">
+            Suivez et mettez à jour le statut des commandes clients.
+          </p>
+        </div>
+        <div className="relative flex-1 lg:w-64">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Référence, client, e-mail…"
+            className="input-field pl-9"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="input-field"
+        >
+          <option value="all">Tous les statuts</option>
+          {STATUS_OPTIONS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr className="border-b border-zinc-200 bg-zinc-50">
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Référence
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Client
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Date
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Total
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Statut
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500 text-right">
+                Action
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-200">
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500">
+                  Aucune commande trouvée.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((o) => (
+                <tr
+                  key={o.id}
+                  className="hover:bg-zinc-50 transition"
+                >
+                  <td className="px-4 py-3">
+                    <p className="font-bold text-zinc-950">{o.reference}</p>
+                    <p className="text-[10px] text-zinc-500">
+                      {o.itemsCount} article(s)
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-zinc-900">{o.customerName}</p>
+                    <p className="text-[10px] text-zinc-500">{o.customerEmail}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-zinc-600">{formatDate(o.createdAt, "fr")}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-bold text-zinc-950">
+                      {formatPrice(o.totalCents, "fr")}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={o.status}
+                      onChange={(e) => handleStatusChange(o, e.target.value)}
+                      className="text-xs rounded border border-zinc-300 px-2 py-1 bg-white focus:outline-none"
+                    >
+                      {STATUS_OPTIONS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-copper-600 hover:underline"
+                    >
+                      Voir le reçu
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
