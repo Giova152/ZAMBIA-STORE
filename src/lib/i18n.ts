@@ -23,7 +23,7 @@ export const DICTIONARY = {
       admin: "Back-office",
       cart: "Panier",
       favorites: "Favoris",
-      announcement: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Échange 14 jours",
+      announcement: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
       announcementShort: "Livraison offerte dès 80 € • Flocage Atelier",
     },
     hero: {

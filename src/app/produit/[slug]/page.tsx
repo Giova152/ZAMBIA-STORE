@@ -736,7 +736,7 @@ export default function ProductDetailPage() {
               <div className="flex items-center gap-2">
                 <RotateCcw className="h-4 w-4 shrink-0 text-emeraldBrand-700" />
                 <span className="font-semibold text-zinc-800">
-                  {locale === "fr" ? "Échange taille 14 jours" : "14-day size exchange"}
+                  {locale === "fr" ? "Garanti 30 jours satisfait ou remboursé" : "30-day money-back guarantee"}
                 </span>
               </div>
               <div className="flex items-center gap-2">

@@ -10,8 +10,8 @@ import {
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: "ZAMBIA STORE",
-  announcementFr: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Échange 14 jours",
-  announcementEn: "Free Shipping from €80 • Custom Atelier Print • 14-Day Exchange",
+  announcementFr: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
+  announcementEn: "Free Shipping from €80 • Custom Atelier Print • 30-Day Money-Back Guarantee",
   heroBadgeFr: "Vestiaire Atelier 2026",
   heroTitleFr: "Le vestiaire pensé pour durer.",
   heroSubtitleFr:

@@ -135,7 +135,7 @@ export default function SavPage() {
       q: locale === "fr" ? "Quels sont les délais de retour et d'échange ?" : "What is the return & exchange window?",
       a:
         locale === "fr"
-          ? "Les articles non personnalisés peuvent être échangés sous 14 jours. Les pièces personnalisées sur mesure font l'objet d'un contrôle qualité avant expédition."
+          ? "Vous bénéficiez d'une garantie 30 jours satisfait ou remboursé (échange ou remboursement) sur les articles non personnalisés. Les pièces floquées sur mesure sont couvertes en cas de défaut qualité."
           : "Non-customized items can be exchanged within 14 days. Custom-printed pieces undergo quality inspection prior to dispatch.",
     },
   ];

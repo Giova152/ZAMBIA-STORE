@@ -38,7 +38,7 @@ export default function LegalPage() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-obsidian-700">
           {locale === "fr"
-            ? "Les pièces non personnalisées peuvent faire l'objet d'une demande d'échange ou de retour sous 14 jours via notre formulaire SAV en indiquant la référence de commande."
+            ? "Vous disposez d'une garantie 30 jours satisfait ou remboursé pour demander un échange ou un remboursement sur les pièces non personnalisées via notre formulaire SAV en indiquant la référence de commande."
             : "Non-customized garments may be returned or exchanged within 14 days via our support form using your order reference."}
         </p>
       </section>

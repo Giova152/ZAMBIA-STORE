@@ -159,8 +159,8 @@ export default function HomePage() {
             },
             {
               icon: RotateCcw,
-              title: locale === "fr" ? "Échanges sous 14 jours" : "14-day exchanges",
-              sub: locale === "fr" ? "Service client réactif" : "Dedicated support team",
+              title: locale === "fr" ? "Garanti 30 jours" : "30-day guarantee",
+              sub: locale === "fr" ? "Satisfait ou remboursé" : "Money-back guarantee",
             },
             {
               icon: ShieldCheck,
