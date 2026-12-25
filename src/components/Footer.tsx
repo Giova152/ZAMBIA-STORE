@@ -8,7 +8,6 @@ import { BrandLogo } from "@/components/BrandLogo";
 import {
   MastercardBadge,
   MobileMoneyBadge,
-  SslBadge,
   VisaBadge,
 } from "@/components/PaymentIcons";
 
@@ -38,7 +37,6 @@ export function Footer() {
             <VisaBadge />
             <MastercardBadge />
             <MobileMoneyBadge />
-            <SslBadge />
           </div>
         </div>
 

@@ -38,11 +38,11 @@ export function MastercardBadge() {
 export function MobileMoneyBadge() {
   return (
     <span
-      className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-100"
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-white/15 bg-white px-2.5 text-[10px] font-extrabold tracking-tight text-zinc-900 shadow-xs"
       title="Mobile Money"
     >
-      <Smartphone className="h-3.5 w-3.5 text-copper-500" />
-      <span>MoMo</span>
+      <Smartphone className="h-3.5 w-3.5 text-copper-600" />
+      <span>Mobile Money</span>
     </span>
   );
 }
