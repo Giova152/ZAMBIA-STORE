@@ -18,7 +18,7 @@ export function MobileAppBar() {
 
   if (
     pathname.startsWith("/produit/") ||
-    pathname.startsWith("/admin") ||
+    pathname.startsWith("/zsadmin") ||
     pathname.startsWith("/commande")
   ) {
     return null;

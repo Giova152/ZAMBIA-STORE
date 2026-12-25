@@ -228,7 +228,7 @@ export default function AccountPage() {
             )}
 
             {(currentUser.role === "admin" || currentUser.role === "content_manager") && (
-              <Link href="/admin" className="btn-primary mt-5 w-full text-xs">
+              <Link href="/zsadmin" className="btn-primary mt-5 w-full text-xs">
                 <ShieldCheck className="h-4 w-4" />
                 {locale === "fr" ? "Ouvrir le back-office" : "Open Back-office"}
               </Link>

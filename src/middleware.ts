@@ -70,7 +70,7 @@ export function middleware(req: NextRequest) {
   // ================================================================
   // 2. PROTECTION DES ROUTES ADMIN
   // ================================================================
-  if (pathname.startsWith("/api/admin") || pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/api/admin") || pathname.startsWith("/zsadmin")) {
     const hasCookie = Boolean(req.cookies.get(ADMIN_COOKIE_NAME)?.value);
     if (!hasCookie) {
       if (pathname.startsWith("/api/admin")) {
@@ -80,7 +80,7 @@ export function middleware(req: NextRequest) {
         );
       }
       // Rediriger vers login pour les pages admin
-      return NextResponse.redirect(new URL("/admin", req.url));
+      return NextResponse.redirect(new URL("/zsadmin", req.url));
     }
   }
 

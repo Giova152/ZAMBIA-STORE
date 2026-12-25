@@ -87,7 +87,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       // Ignorer
     }
     setAdminUser(null);
-    router.push("/admin");
+    router.push("/zsadmin");
   };
 
   const handleTabChange = (tabId: string) => {
