@@ -31,7 +31,7 @@ const STATUS_OPTIONS = [
 ];
 
 export function AdminOrders() {
-  const { toast } = useAdminUI();
+  const { toast, confirmAction } = useAdminUI();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -81,6 +81,13 @@ export function AdminOrders() {
   });
 
   const handleStatusChange = async (order: OrderRow, newStatus: string) => {
+    const label = STATUS_OPTIONS.find((s) => s.id === newStatus)?.label || newStatus;
+    const ok = await confirmAction({
+      title: `Modifier la commande ${order.reference}`,
+      description: `Passer le statut vers « ${label} » ? Le client sera notifié si l'e-mail est configuré.`,
+      confirmLabel: "Confirmer",
+    });
+    if (!ok) return;
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
