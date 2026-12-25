@@ -512,51 +512,98 @@ function CheckoutContent() {
               </div>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                {
-                  id: "stripe" as const,
-                  icon: CreditCard,
-                  title: locale === "fr" ? "Carte bancaire (Stripe)" : "Card (Stripe)",
-                  desc: "Visa, Mastercard, CB • Paiement sécurisé",
-                },
-                {
-                  id: "demo_sandbox" as const,
-                  icon: CreditCard,
-                  title: locale === "fr" ? "Carte bancaire (simulée)" : "Card (sandbox)",
-                  desc: "Visa, Mastercard, CB",
-                },
-                {
-                  id: "mobile_money_demo" as const,
-                  icon: Smartphone,
-                  title: "Mobile Money",
-                  desc: "Orange, MTN, Airtel, Wave",
-                },
-                {
-                  id: "bank_transfer_demo" as const,
-                  icon: Building2,
-                  title: locale === "fr" ? "Virement bancaire" : "Bank Transfer",
-                  desc: "SEPA / Instantané",
-                },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setPaymentMethod(m.id)}
-                  className={`rounded-xl border-2 p-3.5 text-left transition ${
-                    paymentMethod === m.id
-                      ? "border-zinc-950 bg-zinc-50 shadow-xs"
-                      : "border-zinc-200 bg-white hover:border-zinc-400"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <m.icon className="h-4 w-4 text-copper-600" />
-                    {paymentMethod === m.id && <CheckCircle2 className="h-4 w-4 text-zinc-950" />}
-                  </div>
-                  <p className="mt-2 text-xs font-extrabold text-zinc-950">{m.title}</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">{m.desc}</p>
-                </button>
-              ))}
+            {/* Paiement par carte bancaire — distinction claire Stripe vs Test */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div
+                className={`rounded-xl border-2 p-4 text-left transition ${
+                  paymentMethod === "stripe"
+                    ? "border-emeraldBrand-700 bg-emeraldBrand-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-emeraldBrand-700/50"
+                }`}
+                onClick={() => setPaymentMethod("stripe")}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <CreditCard className="h-5 w-5 text-emeraldBrand-700" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emeraldBrand-100 text-[10px] font-bold text-emeraldBrand-800">
+                    Paiement réel
+                  </span>
+                </div>
+                <p className="font-bold text-zinc-950 text-sm">
+                  {locale === "fr" ? "Carte bancaire (Stripe)" : "Card (Stripe)"}
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Visa, Mastercard, CB • Sécurisé par Stripe
+                </p>
+              </div>
+
+              <div
+                className={`rounded-xl border-2 p-4 text-left transition ${
+                  paymentMethod === "demo_sandbox"
+                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-zinc-950/50"
+                }`}
+                onClick={() => setPaymentMethod("demo_sandbox")}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <CreditCard className="h-5 w-5 text-zinc-500" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600">
+                    Mode test
+                  </span>
+                </div>
+                <p className="font-bold text-zinc-950 text-sm">
+                  {locale === "fr" ? "Carte bancaire (simulée)" : "Card (sandbox)"}
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Visa, Mastercard, CB • Aucun débit réel
+                </p>
+              </div>
+            </div>
+
+            {/* Autres moyens de paiement */}
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div
+                className={`rounded-xl border-2 p-4 text-left transition ${
+                  paymentMethod === "mobile_money_demo"
+                    ? "border-copper-600 bg-copper-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-copper-600/50"
+                }`}
+                onClick={() => setPaymentMethod("mobile_money_demo")}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <Smartphone className="h-5 w-5 text-copper-600" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-copper-100 text-[10px] font-bold text-copper-800">
+                    Mobile Money
+                  </span>
+                </div>
+                <p className="font-bold text-zinc-950 text-sm">
+                  {locale === "fr" ? "Mobile Money" : "Mobile Money"}
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Orange, MTN, Airtel, Wave
+                </p>
+              </div>
+
+              <div
+                className={`rounded-xl border-2 p-4 text-left transition ${
+                  paymentMethod === "bank_transfer_demo"
+                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-zinc-950/50"
+                }`}
+                onClick={() => setPaymentMethod("bank_transfer_demo")}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <Building2 className="h-5 w-5 text-zinc-500" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600">
+                    Virement
+                  </span>
+                </div>
+                <p className="font-bold text-zinc-950 text-sm">
+                  {locale === "fr" ? "Virement bancaire" : "Bank Transfer"}
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  SEPA / Instantané
+                </p>
+              </div>
             </div>
 
             {/* Card Payment Fields */}
@@ -798,27 +845,65 @@ function CheckoutContent() {
               ))}
             </ul>
 
-            {/* Promo code inline */}
-            <div className="mt-4 flex gap-2 border-t border-zinc-200 pt-4">
-              <div className="relative flex-1">
-                <Tag className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-zinc-400" />
-                <input
-                  type="text"
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value)}
-                  placeholder="Code promo (ZAMBIA10)"
-                  className="input-field py-2 pl-8 text-xs"
-                />
+            {/* Promo code — section dédiée et visible */}
+            <div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  {locale === "fr" ? "Code promo" : "Promo code"}
+                </h3>
+                {appliedPromo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo("");
+                      setPromoInput("");
+                      setPromoMsg("");
+                    }}
+                    className="text-[10px] font-bold text-red-600 hover:text-red-700 underline"
+                  >
+                    {locale === "fr" ? "Supprimer" : "Remove"}
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={handleApplyPromo}
-                className="btn-secondary min-h-0 px-3 py-2 text-xs"
-              >
-                OK
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Tag className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value)}
+                    placeholder={locale === "fr" ? "ZAMBIA10, ATELIER15…" : "ZAMBIA10, ATELIER15…"}
+                    className="input-field pl-9 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyPromo}
+                  disabled={appliedPromo !== ""}
+                  className="btn-primary min-h-0 px-4 py-2 text-xs uppercase tracking-wider"
+                >
+                  {locale === "fr" ? "Appliquer" : "Apply"}
+                </button>
+              </div>
+              {promoMsg && (
+                <p
+                  className={`mt-2 text-[11px] font-semibold ${
+                    appliedPromo
+                      ? "text-emeraldBrand-700"
+                      : "text-red-700"
+                  }`}
+                >
+                  {promoMsg}
+                </p>
+              )}
+              {appliedPromo && discountCents > 0 && (
+                <p className="mt-1 text-[11px] font-bold text-zinc-900">
+                  {locale === "fr"
+                    ? `✓ ${appliedPromo} appliqué (-${formatPrice(discountCents, locale)})`
+                    : `✓ ${appliedPromo} applied (-${formatPrice(discountCents, locale)})`}
+                </p>
+              )}
             </div>
-            {promoMsg && <p className="mt-1.5 text-[11px] font-semibold text-emeraldBrand-700">{promoMsg}</p>}
 
             <dl className="mt-4 space-y-2 border-t border-zinc-200 pt-4 text-sm">
               <div className="flex justify-between">

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/security";
 
 const ADMIN_COOKIE_NAME = "zmb_admin_session";
 const LOCALE_COOKIE_NAME = "zmb_locale";
@@ -19,14 +20,12 @@ const COUNTRY_TO_LOCALE: Record<string, "fr" | "en" | "es" | "pt"> = {
 };
 
 function detectLocaleFromRequest(req: NextRequest): "fr" | "en" | "es" | "pt" {
-  // 1. Langue préférée du navigateur (Accept-Language)
   const acceptLang = (req.headers.get("accept-language") || "").toLowerCase();
   const primary = acceptLang.split(",")[0]?.trim().slice(0, 2);
   if (primary === "fr" || primary === "en" || primary === "es" || primary === "pt") {
     return primary;
   }
 
-  // 2. Pays détecté par l'hébergeur (Vercel / Cloudflare)
   const country = (
     req.headers.get("x-vercel-ip-country") ||
     req.headers.get("cf-ipcountry") ||
@@ -39,36 +38,93 @@ function detectLocaleFromRequest(req: NextRequest): "fr" | "en" | "es" | "pt" {
   return "fr";
 }
 
+function getClientIP(req: NextRequest): string {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    req.headers.get("cf-connecting-ip") ||
+    "unknown"
+  );
+}
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const ip = getClientIP(req);
 
-  // Bloque immédiatement tout accès direct à /api/admin sans cookie de session signé
-  if (pathname.startsWith("/api/admin")) {
+  // ================================================================
+  // 1. RATE LIMITING sur les routes sensibles
+  // ================================================================
+  const sensitiveRoutes = ["/api/auth/admin", "/api/payments", "/api/webhooks/stripe", "/api/admin"];
+  const isSensitive = sensitiveRoutes.some((route) => pathname.startsWith(route));
+
+  if (isSensitive) {
+    const { allowed, remaining } = checkRateLimit(ip);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Trop de tentatives. Veuillez réessayer plus tard." },
+        { status: 429, headers: { "Retry-After": "900" } }
+      );
+    }
+  }
+
+  // ================================================================
+  // 2. PROTECTION DES ROUTES ADMIN
+  // ================================================================
+  if (pathname.startsWith("/api/admin") || pathname.startsWith("/admin")) {
     const hasCookie = Boolean(req.cookies.get(ADMIN_COOKIE_NAME)?.value);
     if (!hasCookie) {
-      return NextResponse.json(
-        { error: "Authentification requise." },
-        { status: 401 }
-      );
+      if (pathname.startsWith("/api/admin")) {
+        return NextResponse.json(
+          { error: "Authentification requise." },
+          { status: 401 }
+        );
+      }
+      // Rediriger vers login pour les pages admin
+      return NextResponse.redirect(new URL("/admin", req.url));
     }
   }
 
   const res = NextResponse.next();
 
-  // Détection automatique de la langue si aucun choix manuel n'est enregistré
+  // ================================================================
+  // 3. HEADERS DE SÉCURITÉ RENFORCÉS
+  // ================================================================
+  res.headers.set("X-Frame-Options", "DENY");
+  res.headers.set("X-Content-Type-Options", "nosniff");
+  res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  );
+  res.headers.set("X-XSS-Protection", "1; mode=block");
+  res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.headers.set(
+    "Content-Security-Policy",
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-eval' https://js.stripe.com https://www.google.com; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "img-src 'self' data: https:; " +
+    "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; " +
+    "connect-src 'self' https://api.stripe.com https://api.supabase.co; " +
+    "frame-src https://js.stripe.com https://hooks.stripe.com; " +
+    "base-uri 'self'; " +
+    "form-action 'self';"
+  );
+
+  // ================================================================
+  // 4. DÉTECTION LANGUE
+  // ================================================================
   if (!req.cookies.get(LOCALE_COOKIE_NAME)?.value) {
     const detected = detectLocaleFromRequest(req);
     res.cookies.set(LOCALE_COOKIE_NAME, detected, {
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 180,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
     });
   }
 
-  res.headers.set("X-Frame-Options", "DENY");
-  res.headers.set("X-Content-Type-Options", "nosniff");
-  res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   return res;
 }
 
