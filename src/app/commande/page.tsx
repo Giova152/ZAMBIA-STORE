@@ -26,6 +26,7 @@ import {
 } from "@/lib/format";
 import { ConsumerStudyAnswer } from "@/types/store";
 import { MastercardBadge, VisaBadge } from "@/components/PaymentIcons";
+import { StripeCardForm } from "@/components/StripeCardForm";
 
 function formatCardNumber(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 16);
@@ -109,8 +110,14 @@ function CheckoutContent() {
 
   // Payment method + interactive realistic fields (never stored server-side)
   const [paymentMethod, setPaymentMethod] = useState<
-    "demo_sandbox" | "mobile_money_demo" | "bank_transfer_demo"
+    | "demo_sandbox"
+    | "mobile_money_demo"
+    | "bank_transfer_demo"
+    | "stripe"
   >("demo_sandbox");
+  const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
+    string | null
+  >(null);
   const [cardHolder, setCardHolder] = useState(currentUser?.fullName || "");
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -187,6 +194,21 @@ function CheckoutContent() {
     e.preventDefault();
     setError("");
 
+    // Paiement Stripe déjà confirmé côté client via Stripe Elements
+    if (paymentMethod === "stripe") {
+      if (!stripePaymentIntentId) {
+        setError(
+          locale === "fr"
+            ? "Veuillez finaliser le paiement par carte bancaire."
+            : "Please complete the card payment first."
+        );
+        return;
+      }
+      setProcessingStep("confirm");
+      await createOrder(stripePaymentIntentId);
+      return;
+    }
+
     // Client-side validation for chosen payment method
     const cleanDigits = cardNumber.replace(/\D/g, "");
     if (paymentMethod === "demo_sandbox") {
@@ -255,57 +277,62 @@ function CheckoutContent() {
       await new Promise((r) => setTimeout(r, 750));
       setProcessingStep("confirm");
 
-      // Create official order & decrement stock
-      const payload = {
-        userId: currentUser?.id,
-        customerName: customerName.trim(),
-        customerEmail: customerEmail.trim(),
-        customerPhone: customerPhone.trim() || undefined,
-        shippingAddress: {
-          fullName: customerName.trim(),
-          line1: line1.trim(),
-          line2: line2.trim() || undefined,
-          postalCode: postalCode.trim(),
-          city: city.trim(),
-          country: country.trim(),
-        },
-        items: cart.map((c) => ({
-          variantId: c.variantId,
-          quantity: c.quantity,
-          customPrintText: c.customPrintText,
-        })),
-        promoCode: appliedPromo || undefined,
-        paymentMethod,
-        consumerAnswer:
-          motivation && studyConsent
-            ? {
-                motivation,
-                note: studyNote.trim() || undefined,
-                consentGiven: true as const,
-              }
-            : undefined,
-      };
-
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Erreur lors de la création de la commande.");
-        setProcessingStep("");
-        return;
-      }
-
-      clearCart();
-      await refreshCatalog();
-      router.push(`/confirmation/${data.order.trackingToken}`);
+      await createOrder(undefined);
     } catch {
       setError("Erreur réseau. Veuillez réessayer.");
       setProcessingStep("");
     }
   };
+
+  async function createOrder(paymentIntentId: string | undefined) {
+    // Create official order & decrement stock
+    const payload = {
+      userId: currentUser?.id,
+      customerName: customerName.trim(),
+      customerEmail: customerEmail.trim(),
+      customerPhone: customerPhone.trim() || undefined,
+      shippingAddress: {
+        fullName: customerName.trim(),
+        line1: line1.trim(),
+        line2: line2.trim() || undefined,
+        postalCode: postalCode.trim(),
+        city: city.trim(),
+        country: country.trim(),
+      },
+      items: cart.map((c) => ({
+        variantId: c.variantId,
+        quantity: c.quantity,
+        customPrintText: c.customPrintText,
+      })),
+      promoCode: appliedPromo || undefined,
+      paymentMethod: paymentIntentId ? "stripe" : paymentMethod,
+      stripePaymentIntentId,
+      consumerAnswer:
+        motivation && studyConsent
+          ? {
+              motivation,
+              note: studyNote.trim() || undefined,
+              consentGiven: true as const,
+            }
+          : undefined,
+    };
+
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Erreur lors de la création de la commande.");
+      setProcessingStep("");
+      return;
+    }
+
+    clearCart();
+    await refreshCatalog();
+    router.push(`/confirmation/${data.order.trackingToken}`);
+  }
 
   const cardBrand = detectCardBrand(cardNumber);
 
@@ -488,9 +515,15 @@ function CheckoutContent() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {[
                 {
+                  id: "stripe" as const,
+                  icon: CreditCard,
+                  title: locale === "fr" ? "Carte bancaire (Stripe)" : "Card (Stripe)",
+                  desc: "Visa, Mastercard, CB • Paiement sécurisé",
+                },
+                {
                   id: "demo_sandbox" as const,
                   icon: CreditCard,
-                  title: locale === "fr" ? "Carte bancaire" : "Credit / Debit Card",
+                  title: locale === "fr" ? "Carte bancaire (simulée)" : "Card (sandbox)",
                   desc: "Visa, Mastercard, CB",
                 },
                 {
@@ -527,7 +560,21 @@ function CheckoutContent() {
             </div>
 
             {/* Card Payment Fields */}
-            {paymentMethod === "demo_sandbox" && (
+            {paymentMethod === "stripe" ? (
+              <StripeCardForm
+                amountCents={totalCents}
+                currency="eur"
+                customerEmail={customerEmail}
+                onSuccess={(paymentIntentId) => {
+                  setStripePaymentIntentId(paymentIntentId);
+                  setProcessingStep("confirm");
+                  createOrder(paymentIntentId);
+                }}
+                onError={(msg) => setError(msg)}
+                disabled={Boolean(processingStep)}
+                label={formatPrice(totalCents, locale)}
+              />
+            ) : paymentMethod === "demo_sandbox" && (
               <div className="mt-5 space-y-4 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-4">
                 <div>
                   <label className="text-xs font-bold text-zinc-800">
@@ -796,16 +843,18 @@ function CheckoutContent() {
               </div>
             </dl>
 
-            <button
-              type="submit"
-              disabled={Boolean(processingStep)}
-              className="btn-primary mt-6 w-full py-3.5 uppercase tracking-wider"
-            >
-              <Lock className="h-4 w-4" />
-              {locale === "fr"
-                ? `Payer ${formatPrice(totalCents, locale)}`
-                : `Pay ${formatPrice(totalCents, locale)}`}
-            </button>
+            {paymentMethod !== "stripe" && (
+              <button
+                type="submit"
+                disabled={Boolean(processingStep)}
+                className="btn-primary mt-6 w-full py-3.5 uppercase tracking-wider"
+              >
+                <Lock className="h-4 w-4" />
+                {locale === "fr"
+                  ? `Payer ${formatPrice(totalCents, locale)}`
+                  : `Pay ${formatPrice(totalCents, locale)}`}
+              </button>
+            )}
           </div>
         </aside>
       </form>
