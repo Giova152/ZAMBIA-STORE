@@ -28,25 +28,6 @@ import { ConsumerStudyAnswer } from "@/types/store";
 import { MastercardBadge, VisaBadge } from "@/components/PaymentIcons";
 import { StripeCardForm } from "@/components/StripeCardForm";
 
-function formatCardNumber(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 16);
-  return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-}
-
-function formatExpiry(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 4);
-  if (digits.length >= 3) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return digits;
-}
-
-function detectCardBrand(num: string): string {
-  const d = num.replace(/\D/g, "");
-  if (d.startsWith("4")) return "Visa";
-  if (/^5[1-5]/.test(d) || /^2[2-7]/.test(d)) return "Mastercard";
-  if (/^3[47]/.test(d)) return "Amex";
-  return "CB / Carte";
-}
-
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -108,19 +89,13 @@ function CheckoutContent() {
   const [appliedPromo, setAppliedPromo] = useState(initialPromo);
   const [promoMsg, setPromoMsg] = useState("");
 
-  // Payment method + interactive realistic fields (never stored server-side)
+  // Payment method (Stripe by default for card payments, plus Mobile Money & Bank Transfer)
   const [paymentMethod, setPaymentMethod] = useState<
-    | "mobile_money_demo"
-    | "bank_transfer_demo"
-    | "stripe"
+    "stripe" | "mobile_money_demo" | "bank_transfer_demo"
   >("stripe");
   const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
     string | null
   >(null);
-  const [cardHolder, setCardHolder] = useState(currentUser?.fullName || "");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvc, setCardCvc] = useState("");
 
   const [mobileOperator, setMobileOperator] = useState("Orange Money");
   const [mobileNumber, setMobileNumber] = useState("");
@@ -231,8 +206,6 @@ function CheckoutContent() {
           amountCents: totalCents,
           currency: "EUR",
           method: paymentMethod,
-          cardBrand: paymentMethod === "demo_sandbox" ? detectCardBrand(cleanDigits) : undefined,
-          cardLast4: paymentMethod === "demo_sandbox" ? cleanDigits.slice(-4) : undefined,
           mobileOperator: paymentMethod === "mobile_money_demo" ? mobileOperator : undefined,
           customerEmail: customerEmail.trim(),
         }),
@@ -304,8 +277,6 @@ function CheckoutContent() {
     router.push(`/confirmation/${data.order.trackingToken}`);
   }
 
-  const cardBrand = detectCardBrand(cardNumber);
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       {/* 3-Step Visual Checkout Stepper */}
@@ -353,10 +324,7 @@ function CheckoutContent() {
                   required
                   type="text"
                   value={customerName}
-                  onChange={(e) => {
-                    setCustomerName(e.target.value);
-                    if (!cardHolder) setCardHolder(e.target.value);
-                  }}
+                  onChange={(e) => setCustomerName(e.target.value)}
                   className="input-field mt-1"
                   placeholder="Amina Banda"
                 />
@@ -482,102 +450,63 @@ function CheckoutContent() {
               </div>
             </div>
 
-            {/* Paiement par carte bancaire — distinction claire Stripe vs Test */}
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div
+            {/* Moyens de paiement officiels */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <button
+                type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
                   paymentMethod === "stripe"
-                    ? "border-emeraldBrand-700 bg-emeraldBrand-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-emeraldBrand-700/50"
+                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
                 onClick={() => setPaymentMethod("stripe")}
               >
-                <div className="flex items-center justify-between mb-2">
-                  <CreditCard className="h-5 w-5 text-emeraldBrand-700" />
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emeraldBrand-100 text-[10px] font-bold text-emeraldBrand-800">
-                    Paiement réel
-                  </span>
-                </div>
-                <p className="font-bold text-zinc-950 text-sm">
-                  {locale === "fr" ? "Carte bancaire (Stripe)" : "Card (Stripe)"}
+                <CreditCard className="mb-2 h-5 w-5 text-emeraldBrand-700" />
+                <p className="text-sm font-bold text-zinc-950">
+                  {locale === "fr" ? "Carte bancaire" : "Card"}
                 </p>
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  Visa, Mastercard, CB • Sécurisé par Stripe
+                  Visa, Mastercard, CB
                 </p>
-              </div>
+              </button>
 
-              <div
-                className={`rounded-xl border-2 p-4 text-left transition ${
-                  paymentMethod === "demo_sandbox"
-                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-zinc-950/50"
-                }`}
-                onClick={() => setPaymentMethod("demo_sandbox")}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <CreditCard className="h-5 w-5 text-zinc-500" />
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600">
-                    Mode test
-                  </span>
-                </div>
-                <p className="font-bold text-zinc-950 text-sm">
-                  {locale === "fr" ? "Carte bancaire (simulée)" : "Card (sandbox)"}
-                </p>
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  Visa, Mastercard, CB • Aucun débit réel
-                </p>
-              </div>
-            </div>
-
-            {/* Autres moyens de paiement */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div
+              <button
+                type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
                   paymentMethod === "mobile_money_demo"
-                    ? "border-copper-600 bg-copper-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-copper-600/50"
+                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
                 onClick={() => setPaymentMethod("mobile_money_demo")}
               >
-                <div className="flex items-center justify-between mb-2">
-                  <Smartphone className="h-5 w-5 text-copper-600" />
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-copper-100 text-[10px] font-bold text-copper-800">
-                    Mobile Money
-                  </span>
-                </div>
-                <p className="font-bold text-zinc-950 text-sm">
-                  {locale === "fr" ? "Mobile Money" : "Mobile Money"}
-                </p>
+                <Smartphone className="mb-2 h-5 w-5 text-copper-600" />
+                <p className="text-sm font-bold text-zinc-950">Mobile Money</p>
                 <p className="mt-1 text-[11px] text-zinc-500">
                   Orange, MTN, Airtel, Wave
                 </p>
-              </div>
+              </button>
 
-              <div
+              <button
+                type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
                   paymentMethod === "bank_transfer_demo"
                     ? "border-zinc-950 bg-zinc-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-zinc-950/50"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
                 onClick={() => setPaymentMethod("bank_transfer_demo")}
               >
-                <div className="flex items-center justify-between mb-2">
-                  <Building2 className="h-5 w-5 text-zinc-500" />
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600">
-                    Virement
-                  </span>
-                </div>
-                <p className="font-bold text-zinc-950 text-sm">
+                <Building2 className="mb-2 h-5 w-5 text-zinc-600" />
+                <p className="text-sm font-bold text-zinc-950">
                   {locale === "fr" ? "Virement bancaire" : "Bank Transfer"}
                 </p>
                 <p className="mt-1 text-[11px] text-zinc-500">
                   SEPA / Instantané
                 </p>
-              </div>
+              </button>
             </div>
 
-            {/* Card Payment Fields */}
-            {paymentMethod === "stripe" ? (
+            {/* Stripe Card Payment Form */}
+            {paymentMethod === "stripe" && (
               <StripeCardForm
                 amountCents={totalCents}
                 currency="eur"
@@ -591,78 +520,6 @@ function CheckoutContent() {
                 disabled={Boolean(processingStep)}
                 label={formatPrice(totalCents, locale)}
               />
-            ) : paymentMethod === "demo_sandbox" && (
-              <div className="mt-5 space-y-4 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-4">
-                <div>
-                  <label className="text-xs font-bold text-zinc-800">
-                    {locale === "fr" ? "Titulaire de la carte *" : "Cardholder name *"}
-                  </label>
-                  <input
-                    required
-                    type="text"
-                    value={cardHolder}
-                    onChange={(e) => setCardHolder(e.target.value)}
-                    placeholder="AMINA BANDA"
-                    className="input-field mt-1 uppercase"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-zinc-800">
-                      {locale === "fr" ? "Numéro de carte *" : "Card number *"}
-                    </label>
-                    <span className="rounded bg-zinc-950 px-2 py-0.5 text-[10px] font-bold text-white">
-                      {cardBrand}
-                    </span>
-                  </div>
-                  <input
-                    required
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="cc-number"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
-                    placeholder="4242 4242 4242 4242"
-                    className="input-field mt-1 font-mono tracking-wider"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-zinc-800">
-                      {locale === "fr" ? "Expiration (MM/AA) *" : "Expiry (MM/YY) *"}
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="cc-exp"
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
-                      placeholder="12/28"
-                      className="input-field mt-1 font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-zinc-800">CVC *</label>
-                    <input
-                      required
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      autoComplete="cc-csc"
-                      value={cardCvc}
-                      onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                      placeholder="123"
-                      className="input-field mt-1 font-mono"
-                    />
-                  </div>
-                </div>
-                <p className="text-[11px] text-zinc-500">
-                  {locale === "fr"
-                    ? "Sécurité : votre numéro de carte et CVC ne sont jamais enregistrés dans notre base de données."
-                    : "Security: your card number and CVC are never stored in our database."}
-                </p>
-              </div>
             )}
 
             {/* Mobile Money Fields */}

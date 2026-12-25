@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
@@ -12,19 +13,13 @@ import {
   Settings,
   ClipboardList,
   LogOut,
+  ExternalLink,
   ShieldCheck,
   Menu,
   X,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AdminLogin } from "./AdminLogin";
-
-/**
- * Police de l'interface admin — pile système optimisée pour la lisibilité.
- * Remplacez par la police exacte de ads-afrik.com une fois son nom connu :
- *   import { NomPolice } from "next/font/google";
- *   const adminFont = NomPolice({ subsets: ["latin"], variable: "--font-admin" });
- * puis appliquez `className={`${adminFont.variable} font-sans`}` sur les conteneurs.
- */
 
 interface AdminUser {
   id: string;
@@ -44,7 +39,7 @@ const ADMIN_NAV = [
   { id: "orders", label: "Commandes", icon: ShoppingCart, adminOnly: true },
   { id: "tickets", label: "SAV", icon: MessageSquare, adminOnly: true },
   { id: "content", label: "Blog & Social", icon: BookOpen, adminOnly: false },
-  { id: "settings", label: "Paramètres Boutique", icon: Settings, adminOnly: true },
+  { id: "settings", label: "Paramètres", icon: Settings, adminOnly: true },
   { id: "audit", label: "Utilisateurs & Audit", icon: ClipboardList, adminOnly: true },
 ];
 
@@ -55,7 +50,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Vérifier la session admin au montage
   useEffect(() => {
     const checkSession = async () => {
       try {
@@ -67,7 +61,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           }
         }
       } catch {
-        // Ignorer les erreurs réseau en silence
+        // Ignore network errors
       } finally {
         setCheckingSession(false);
       }
@@ -79,85 +73,76 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const isAuthorized = Boolean(adminUser);
   const activeTab = searchParams.get("tab") || "dashboard";
   const visibleNav = ADMIN_NAV.filter((item) => isAdmin || !item.adminOnly);
+  const currentNavItem = visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
 
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/admin", { method: "DELETE" });
     } catch {
-      // Ignorer
+      // Ignore
     }
     setAdminUser(null);
     router.push("/zsadmin");
   };
 
   const handleTabChange = (tabId: string) => {
-    router.push(`/admin?tab=${tabId}`);
+    router.push(`/zsadmin?tab=${tabId}`);
     setSidebarOpen(false);
   };
 
-  // Si en cours de vérification, afficher un loader centré
   if (checkingSession) {
     return (
-      <div className="font-admin flex h-screen flex-col items-center justify-center bg-zinc-50">
+      <div className="font-admin flex min-h-screen flex-col items-center justify-center bg-zinc-50">
         <div className="flex flex-col items-center gap-3">
-          <ShieldCheck className="h-8 w-8 text-emeraldBrand-700" />
-          <p className="text-sm text-zinc-600">Vérification de la session sécurisée…</p>
+          <ShieldCheck className="h-7 w-7 text-zinc-900" />
+          <p className="text-sm text-zinc-500">Vérification de la session…</p>
         </div>
       </div>
     );
   }
 
-  // Si non authentifié, afficher le formulaire de connexion
   if (!isAuthorized) {
     return (
-      <div className="font-admin flex h-screen flex-col items-center justify-center bg-zinc-50 px-4">
+      <div className="font-admin flex min-h-screen flex-col items-center justify-center bg-zinc-50 px-4">
         <AdminLogin onLogin={setAdminUser} />
       </div>
     );
   }
 
   return (
-    <div className="font-admin flex h-screen bg-zinc-50">
-      {/* Sidebar mobile backdrop */}
+    <div className="font-admin flex h-screen overflow-hidden bg-[#F7F7F8]">
+      {/* Mobile backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/40 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-20 bg-zinc-950/40 backdrop-blur-xs lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed left-0 top-0 h-full w-64 bg-white border-r border-zinc-200 z-30 flex flex-col transition-transform duration-300 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white transition-transform duration-200 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        } lg:relative lg:translate-x-0 lg:static lg:w-64`}
+        } lg:static lg:translate-x-0`}
       >
-        <div className="flex items-center justify-between h-16 border-b border-zinc-200 px-4">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emeraldBrand-700" />
-            <span className="font-display font-bold text-zinc-950 tracking-tight">ZAMBIA</span>
-          </div>
+        {/* Logo */}
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-zinc-100 px-5">
+          <BrandLogo storeName="ZAMBIA" variant="dark" compact />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-2 text-zinc-500 hover:text-zinc-900"
+            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
             aria-label="Fermer le menu"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          <div className="px-3 mb-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
-              Back-office
-            </p>
-            <p className="text-xs font-semibold text-zinc-900">
-              {adminUser?.fullName || "Utilisateur"}
-            </p>
-            <p className="text-[10px] text-zinc-500">{adminUser?.email || ""}</p>
-          </div>
-
+        {/* Navigation */}
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          <p className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            Gestion
+          </p>
           <nav className="space-y-0.5">
             {visibleNav.map((item) => {
               const isActive = activeTab === item.id;
@@ -166,59 +151,81 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                   key={item.id}
                   type="button"
                   onClick={() => handleTabChange(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
                     isActive
-                      ? "bg-obsidian-900 text-white shadow-sm"
-                      : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+                      ? "bg-zinc-950 text-white"
+                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
                   }`}
                 >
-                  <item.icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <item.icon className="h-4 w-4 shrink-0 stroke-[1.85]" />
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
           </nav>
+
+          <div className="mt-6 border-t border-zinc-100 pt-4">
+            <Link
+              href="/"
+              target="_blank"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0 stroke-[1.85]" />
+              <span>Voir la boutique</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="border-t border-zinc-200 p-3">
+        {/* User footer + Logout */}
+        <div className="shrink-0 border-t border-zinc-100 p-3">
+          <div className="mb-2 flex items-center gap-2.5 px-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold text-white">
+              {(adminUser?.fullName || "A").charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-zinc-950">
+                {adminUser?.fullName || "Administrateur"}
+              </p>
+              <p className="truncate text-[11px] text-zinc-500">
+                {adminUser?.email || ""}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-100 transition hover:bg-red-100/80"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
           >
-            <LogOut className="h-4 w-4" />
-            Déconnexion
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Déconnexion</span>
           </button>
         </div>
       </aside>
 
-      {/* Contenu principal */}
-      <div className="flex-1 flex flex-col lg:ml-64">
-        {/* Header */}
-        <header className="h-16 border-b border-zinc-200 bg-white flex items-center justify-between px-4 sm:px-6">
+      {/* Main Content (NO lg:ml-64 since sidebar is lg:static!) */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen((o) => !o)}
-              className="lg:hidden p-2 text-zinc-500 hover:text-zinc-900"
+              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
               aria-label="Ouvrir le menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h1 className="font-display font-bold text-lg text-zinc-950">
-              Administration ZAMBIA STORE
+            <h1 className="font-display text-base font-bold text-zinc-950 sm:text-lg">
+              {currentNavItem?.label || "Administration"}
             </h1>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex flex-col items-end text-xs">
-              <span className="font-medium text-zinc-900">{adminUser?.email || ""}</span>
-              <span className="text-zinc-500 capitalize">{adminUser?.role || ""}</span>
-            </div>
-          </div>
+
+          <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold capitalize text-zinc-700">
+            {adminUser?.role === "content_manager" ? "Éditeur" : "Administrateur"}
+          </span>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          {children}
+        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
     </div>

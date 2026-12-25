@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
@@ -8,7 +8,7 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { MobileAppBar } from "@/components/MobileAppBar";
 import { CartRetargetingBanner } from "@/components/CartRetargetingBanner";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -46,7 +46,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${plusJakarta.variable} ${spaceGrotesk.variable}`}>
+    <html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <head>
         {/* Préconnexion aux domaines externes pour accélérer le chargement */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

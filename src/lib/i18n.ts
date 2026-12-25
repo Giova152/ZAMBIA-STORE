@@ -17,7 +17,7 @@ export const DICTIONARY = {
       polos: "Polos",
       customize: "Personnaliser",
       blog: "Journal",
-      sav: "SAV & Suivi",
+      sav: "SAV",
       track: "Suivi",
       account: "Compte",
       admin: "Back-office",

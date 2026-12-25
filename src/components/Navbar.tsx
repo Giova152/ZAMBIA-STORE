@@ -38,7 +38,7 @@ export function Navbar() {
       </div>
 
       {/* Main luxury header bar */}
-      <div className="mx-auto grid h-14 max-w-7xl grid-cols-3 items-center px-4 sm:h-16 sm:px-6 lg:flex lg:justify-between">
+      <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-16 sm:px-6">
         {/* Left: Mobile menu toggle OR Desktop wordmark */}
         <div className="flex items-center lg:hidden">
           <button
@@ -54,7 +54,7 @@ export function Navbar() {
         {/* Brand Logo (Centered on mobile, Left on desktop) */}
         <Link
           href="/"
-          className="justify-self-center transition hover:opacity-80 lg:justify-self-auto"
+          className="justify-self-center transition hover:opacity-80 lg:justify-self-start"
         >
           <BrandLogo storeName={settings.storeName} variant="dark" compact />
         </Link>
@@ -110,7 +110,7 @@ export function Navbar() {
           >
             <Heart className="h-[18px] w-[18px] stroke-[1.75]" />
             {favorites.length > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white">
+              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">
                 {favorites.length}
               </span>
             )}
@@ -133,7 +133,7 @@ export function Navbar() {
           >
             <ShoppingBag className="h-[18px] w-[18px] stroke-[1.75]" />
             {cartCount > 0 && (
-              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-950 px-1 text-[9px] font-bold text-white">
+              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-950 px-1 text-[9px] font-bold text-white ring-2 ring-white">
                 {cartCount}
               </span>
             )}

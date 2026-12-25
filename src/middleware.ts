@@ -68,19 +68,15 @@ export function middleware(req: NextRequest) {
   }
 
   // ================================================================
-  // 2. PROTECTION DES ROUTES ADMIN
+  // 2. PROTECTION DES ROUTES API ADMIN (la page /zsadmin gère son écran de login)
   // ================================================================
-  if (pathname.startsWith("/api/admin") || pathname.startsWith("/zsadmin")) {
+  if (pathname.startsWith("/api/admin")) {
     const hasCookie = Boolean(req.cookies.get(ADMIN_COOKIE_NAME)?.value);
     if (!hasCookie) {
-      if (pathname.startsWith("/api/admin")) {
-        return NextResponse.json(
-          { error: "Authentification requise." },
-          { status: 401 }
-        );
-      }
-      // Rediriger vers login pour les pages admin
-      return NextResponse.redirect(new URL("/zsadmin", req.url));
+      return NextResponse.json(
+        { error: "Authentification requise." },
+        { status: 401 }
+      );
     }
   }
 
@@ -120,8 +116,8 @@ export function middleware(req: NextRequest) {
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 180,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production" && req.nextUrl.protocol === "https:",
     });
   }
 

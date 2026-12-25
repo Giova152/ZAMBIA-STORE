@@ -73,11 +73,7 @@
 }
 
 .font-admin {
-  font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-@layer base {
-  @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap");
+  font-family: var(--font-sans), "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* ================================================================

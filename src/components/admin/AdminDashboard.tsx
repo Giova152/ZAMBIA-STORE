@@ -2,25 +2,30 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  LayoutDashboard,
   Package,
   ShoppingCart,
   MessageSquare,
   AlertTriangle,
-  Truck,
+  ArrowRight,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
-import { formatPrice, formatDate } from "@/lib/format";
+import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
+import { OrderStatus } from "@/types/store";
 
-interface StatCard {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  sub: string;
-  color: "emerald" | "copper" | "red" | "zinc";
-}
+const STATUS_BADGE: Record<string, string> = {
+  payee: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  en_preparation: "bg-amber-50 text-amber-700 border-amber-200",
+  expediee: "bg-sky-50 text-sky-700 border-sky-200",
+  livree: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  en_attente_paiement: "bg-zinc-100 text-zinc-700 border-zinc-200",
+  annulee: "bg-red-50 text-red-700 border-red-200",
+  remboursee: "bg-red-50 text-red-700 border-red-200",
+  brouillon: "bg-zinc-100 text-zinc-600 border-zinc-200",
+};
 
 export function AdminDashboard() {
+  const router = useRouter();
   const { locale, refreshCatalog } = useStore();
   const [stats, setStats] = useState<{
     totalOrders: number;
@@ -34,7 +39,7 @@ export function AdminDashboard() {
       reference: string;
       customerName: string;
       totalCents: number;
-      status: string;
+      status: OrderStatus;
       createdAt: string;
     }>;
     lowStockVariants: Array<{
@@ -74,10 +79,10 @@ export function AdminDashboard() {
             reference: o.reference,
             customerName: o.customerName,
             totalCents: o.totalCents,
-            status: o.status,
+            status: o.status as OrderStatus,
             createdAt: o.createdAt,
           })),
-          lowStockVariants: (json.lowStockVariants || []).slice(0, 10).map((v: any) => ({
+          lowStockVariants: (json.lowStockVariants || []).slice(0, 6).map((v: any) => ({
             id: v.id,
             sku: v.sku,
             size: v.size,
@@ -87,7 +92,7 @@ export function AdminDashboard() {
         });
       }
     } catch {
-      // Ignorer
+      // Ignore
     } finally {
       setLoading(false);
     }
@@ -98,9 +103,7 @@ export function AdminDashboard() {
   }, [fetchStats]);
 
   const handleRestock = (variantId: string, sku: string) => {
-    if (
-      window.confirm(`Réapprovisionner la variante ${sku} (+15 unités) ?`)
-    ) {
+    if (window.confirm(`Réapprovisionner la variante ${sku} (+15 unités) ?`)) {
       fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -120,155 +123,177 @@ export function AdminDashboard() {
     }
   };
 
-  const statCards: StatCard[] = [
+  const kpis = [
     {
       icon: ShoppingCart,
-      label: locale === "fr" ? "Ventes de démonstration" : "Demo sales",
+      label: locale === "fr" ? "Chiffre d'affaires" : "Revenue",
       value: formatPrice(stats.demoRevenueCents, locale),
-      sub: `${stats.totalOrders} commande(s)`,
-      color: "emerald",
+      sub: `${stats.totalOrders} ${locale === "fr" ? "commande(s)" : "order(s)"}`,
+      iconWrap: "bg-emerald-50 text-emerald-700",
     },
     {
       icon: MessageSquare,
-      label: locale === "fr" ? "Demandes SAV actives" : "Open support tickets",
+      label: locale === "fr" ? "Tickets SAV ouverts" : "Open tickets",
       value: String(stats.openTickets),
-      sub: locale === "fr" ? "Suivi en temps réel" : "Real-time tracking",
-      color: "copper",
+      sub: locale === "fr" ? "En attente de traitement" : "Pending review",
+      iconWrap: "bg-orange-50 text-copper-600",
     },
     {
       icon: AlertTriangle,
-      label: locale === "fr" ? "Alertes stock faible (≤ 3)" : "Low stock alerts",
+      label: locale === "fr" ? "Stock faible (≤ 3)" : "Low stock (≤ 3)",
       value: String(stats.lowStockCount),
-      sub: locale === "fr" ? "Variantes à réapprovisionner" : "Variants to restock",
-      color: "red",
+      sub: locale === "fr" ? "Variantes à réappro." : "Variants to restock",
+      iconWrap: "bg-red-50 text-red-600",
     },
     {
       icon: Package,
       label: locale === "fr" ? "Catalogue actif" : "Active catalog",
       value: String(stats.totalProducts),
-      sub: `${stats.publishedColors} couleur(s) publiée(s)`,
-      color: "zinc",
+      sub: `${stats.publishedColors} ${locale === "fr" ? "couleurs publiées" : "published colors"}`,
+      iconWrap: "bg-zinc-100 text-zinc-700",
     },
   ];
 
-  const colorConfig: Record<StatCard["color"], { bg: string; text: string; icon: string }> = {
-    emerald: { bg: "bg-emeraldBrand-100", text: "text-emeraldBrand-800", icon: "text-emeraldBrand-700" },
-    copper: { bg: "bg-copper-100", text: "text-copper-700", icon: "text-copper-600" },
-    red: { bg: "bg-red-100", text: "text-red-700", icon: "text-red-600" },
-    zinc: { bg: "bg-zinc-100", text: "text-zinc-700", icon: "text-zinc-600" },
-  };
-
   if (loading) {
     return (
-      <div className="font-admin flex flex-col items-center justify-center py-20 text-center">
-        <p className="text-sm text-zinc-600">Chargement du tableau de bord…</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-28 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="font-admin space-y-8">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((card, idx) => {
-          const cfg = colorConfig[card.color];
-          const Icon = card.icon;
+    <div className="font-admin space-y-6">
+      {/* KPI Grid — crisp flat borders, uniform baselines */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((kpi) => {
+          const Icon = kpi.icon;
           return (
             <div
-              key={idx}
-              className="card-surface p-5 sm:p-6"
+              key={kpi.label}
+              className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 transition hover:border-zinc-300"
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-zinc-500">{card.label}</p>
-                  <p className="mt-1 font-display text-2xl font-bold text-zinc-950">
-                    {card.value}
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-500">{card.sub}</p>
-                </div>
-                <div className={`p-2.5 rounded-xl ${cfg.bg} ${cfg.text}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-xs font-medium text-zinc-500">{kpi.label}</p>
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${kpi.iconWrap}`}
+                >
+                  <Icon className="h-4 w-4 stroke-[1.85]" />
+                </span>
               </div>
+              <p className="mt-3 font-display text-2xl font-bold tracking-tight text-zinc-950">
+                {kpi.value}
+              </p>
+              <p className="mt-1 truncate text-xs text-zinc-400">{kpi.sub}</p>
             </div>
           );
         })}
       </div>
 
+      {/* Main Panels */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Recent Orders */}
-        <div className="card-surface p-5 sm:p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <LayoutDashboard className="h-4 w-4 text-copper-600" />
-            <h2 className="font-display font-bold text-lg text-zinc-950">
+        <section className="rounded-xl border border-zinc-200/90 bg-white">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <h2 className="text-sm font-bold text-zinc-950">
               {locale === "fr" ? "Commandes récentes" : "Recent orders"}
             </h2>
+            <button
+              type="button"
+              onClick={() => router.push("/zsadmin?tab=orders")}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
+            >
+              <span>{locale === "fr" ? "Tout voir" : "View all"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <div className="space-y-3">
+
+          <div className="divide-y divide-zinc-100">
             {stats.recentOrders.length > 0 ? (
-              stats.recentOrders.map((o) => (
-                <div
-                  key={o.id}
-                  className="flex items-center justify-between rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs sm:text-sm"
-                >
-                  <div>
-                    <p className="font-bold text-zinc-950">{o.reference}</p>
-                    <p className="text-zinc-600">
-                      {formatDate(o.createdAt, locale)}
-                    </p>
+              stats.recentOrders.map((o) => {
+                const badgeClass =
+                  STATUS_BADGE[o.status] || "bg-zinc-100 text-zinc-700 border-zinc-200";
+                return (
+                  <div
+                    key={o.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-zinc-50/70"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-zinc-950">
+                        {o.reference}
+                      </p>
+                      <p className="truncate text-xs text-zinc-500">
+                        {o.customerName} · {formatDate(o.createdAt, locale)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <p className="text-sm font-bold text-zinc-950">
+                        {formatPrice(o.totalCents, locale)}
+                      </p>
+                      <span
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
+                      >
+                        {getOrderStatusLabel(o.status, locale)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold text-zinc-950">
-                      {formatPrice(o.totalCents, locale)}
-                    </p>
-                    <p className="text-[10px] font-semibold text-emeraldBrand-700 uppercase">
-                      {o.status}
-                    </p>
-                  </div>
-                </div>
-              ))
+                );
+              })
             ) : (
-              <p className="text-xs text-zinc-500 text-center py-4">
+              <p className="px-5 py-10 text-center text-xs text-zinc-500">
                 {locale === "fr" ? "Aucune commande récente." : "No recent orders."}
               </p>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Low Stock Alerts */}
-        <div className="card-surface p-5 sm:p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <AlertTriangle className="h-4 w-4 text-copper-600" />
-            <h2 className="font-display font-bold text-lg text-zinc-950">
+        {/* Low Stock Alerts — clean list without chunky scrollbar */}
+        <section className="rounded-xl border border-zinc-200/90 bg-white">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <h2 className="text-sm font-bold text-zinc-950">
               {locale === "fr" ? "Alertes de stock" : "Low stock alerts"}
             </h2>
+            <button
+              type="button"
+              onClick={() => router.push("/zsadmin?tab=products")}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
+            >
+              <span>{locale === "fr" ? "Gérer le stock" : "Manage stock"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <div className="max-h-64 overflow-y-auto pr-2 space-y-2">
+
+          <div className="divide-y divide-zinc-100">
             {stats.lowStockVariants.length > 0 ? (
               stats.lowStockVariants.map((v) => (
                 <div
                   key={v.id}
-                  className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2.5 text-xs sm:text-sm"
+                  className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-zinc-50/70"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-zinc-950 truncate">{v.sku}</p>
-                    <p className="text-[10px] text-zinc-600 truncate">
-                      {v.size} • {v.material}
+                    <p className="truncate font-mono text-xs font-semibold text-zinc-950">
+                      {v.sku}
+                    </p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {v.size} · {v.material}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                         v.stock === 0
-                          ? "bg-red-100 text-red-700"
-                          : "bg-amber-100 text-amber-800"
+                          ? "border-red-200 bg-red-50 text-red-700"
+                          : "border-amber-200 bg-amber-50 text-amber-700"
                       }`}
                     >
-                      Stock : {v.stock}
+                      {v.stock === 0 ? "Rupture" : `${v.stock} rest.`}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRestock(v.id, v.sku)}
-                      className="rounded-lg bg-zinc-950 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-copper-600 transition"
+                      className="rounded-lg bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-zinc-800"
                     >
                       +15
                     </button>
@@ -276,12 +301,12 @@ export function AdminDashboard() {
                 </div>
               ))
             ) : (
-              <p className="text-xs text-zinc-500 text-center py-4">
+              <p className="px-5 py-10 text-center text-xs text-zinc-500">
                 {locale === "fr" ? "Aucune alerte de stock." : "No low stock alerts."}
               </p>
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
