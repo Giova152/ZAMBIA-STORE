@@ -110,11 +110,10 @@ function CheckoutContent() {
 
   // Payment method + interactive realistic fields (never stored server-side)
   const [paymentMethod, setPaymentMethod] = useState<
-    | "demo_sandbox"
     | "mobile_money_demo"
     | "bank_transfer_demo"
     | "stripe"
-  >("demo_sandbox");
+  >("stripe");
   const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
     string | null
   >(null);
@@ -207,35 +206,6 @@ function CheckoutContent() {
       setProcessingStep("confirm");
       await createOrder(stripePaymentIntentId);
       return;
-    }
-
-    // Client-side validation for chosen payment method
-    const cleanDigits = cardNumber.replace(/\D/g, "");
-    if (paymentMethod === "demo_sandbox") {
-      if (cleanDigits.length < 16) {
-        setError(
-          locale === "fr"
-            ? "Veuillez saisir un numéro de carte valide à 16 chiffres."
-            : "Please enter a valid 16-digit card number."
-        );
-        return;
-      }
-      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)) {
-        setError(
-          locale === "fr"
-            ? "Veuillez saisir une date d'expiration valide (MM/AA)."
-            : "Please enter a valid expiry date (MM/YY)."
-        );
-        return;
-      }
-      if (cardCvc.replace(/\D/g, "").length < 3) {
-        setError(
-          locale === "fr"
-            ? "Veuillez saisir le code de sécurité (CVC) à 3 ou 4 chiffres."
-            : "Please enter a valid 3 or 4-digit CVC."
-        );
-        return;
-      }
     }
 
     if (paymentMethod === "mobile_money_demo" && mobileNumber.replace(/\D/g, "").length < 8) {
