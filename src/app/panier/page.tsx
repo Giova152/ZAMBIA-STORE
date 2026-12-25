@@ -169,26 +169,61 @@ export default function CartPage() {
               {locale === "fr" ? "Récapitulatif" : "Order Summary"}
             </h2>
 
-            <form onSubmit={handleApplyPromo} className="mt-4 flex gap-2">
-              <div className="relative flex-1">
-                <Tag className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-zinc-400" />
-                <input
-                  type="text"
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value)}
-                  placeholder={t.cart.promoPlaceholder}
-                  className="input-field pl-8 text-xs"
-                />
+            {appliedPromo ? (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-emeraldBrand-700/20 bg-emeraldBrand-100/50 px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Tag className="h-3.5 w-3.5 shrink-0 text-emeraldBrand-700" />
+                  <span className="truncate font-mono text-xs font-bold uppercase tracking-wider text-zinc-950">
+                    {appliedPromo}
+                  </span>
+                  {discountCents > 0 && (
+                    <span className="shrink-0 text-xs font-semibold text-emeraldBrand-700">
+                      -{formatPrice(discountCents, locale)}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedPromo("");
+                    setPromoInput("");
+                    setPromoError("");
+                  }}
+                  className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-zinc-600 transition hover:bg-white hover:text-red-600"
+                >
+                  {locale === "fr" ? "Retirer" : "Remove"}
+                </button>
               </div>
-              <button type="submit" className="btn-secondary px-4 py-2 text-xs">
-                {t.cart.apply}
-              </button>
-            </form>
-            {promoError && <p className="mt-1.5 text-xs text-red-600">{promoError}</p>}
-            {appliedPromo && (
-              <p className="mt-1.5 text-xs font-bold text-emeraldBrand-700">
-                ✓ Code {appliedPromo} appliqué
-              </p>
+            ) : (
+              <form
+                onSubmit={handleApplyPromo}
+                className="mt-4 flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white p-1 transition focus-within:border-zinc-950 focus-within:ring-2 focus-within:ring-zinc-950/10"
+              >
+                <div className="relative flex min-w-0 flex-1 items-center">
+                  <Tag className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value.toUpperCase());
+                      if (promoError) setPromoError("");
+                    }}
+                    placeholder={locale === "fr" ? "Code promo" : "Promo code"}
+                    aria-label={locale === "fr" ? "Code promo" : "Promo code"}
+                    className="h-9 w-full min-w-0 bg-transparent pl-8 pr-2 text-base font-medium uppercase tracking-wide text-zinc-950 placeholder:normal-case placeholder:tracking-normal placeholder:text-zinc-400 focus:outline-none sm:text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!promoInput.trim()}
+                  className="h-9 shrink-0 rounded-lg bg-zinc-950 px-3.5 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-emeraldBrand-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+                >
+                  {t.cart.apply}
+                </button>
+              </form>
+            )}
+            {promoError && !appliedPromo && (
+              <p className="mt-1.5 text-[11px] font-medium text-red-600">{promoError}</p>
             )}
 
             <dl className="mt-5 space-y-2.5 border-t border-zinc-200 pt-4 text-sm">
