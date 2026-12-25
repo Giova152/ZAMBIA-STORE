@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Scissors,
   ShieldCheck,
-  Trash2,
   Truck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
@@ -25,7 +24,6 @@ export default function HomePage() {
     loadingCatalog,
     preferredCategory,
     setPreferredCategory,
-    clearPreferences,
   } = useStore();
   const t = getDict(locale);
   const [rotationOffset, setRotationOffset] = useState(0);
@@ -278,16 +276,6 @@ export default function HomePage() {
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t.home.refreshSelection}
               </button>
-              {preferredCategory && (
-                <button
-                  type="button"
-                  onClick={clearPreferences}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-500/20 px-3.5 py-2 text-xs font-bold text-red-200 hover:bg-red-500/30"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {t.home.clearPrefs}
-                </button>
-              )}
             </div>
           </div>
 
