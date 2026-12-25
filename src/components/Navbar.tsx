@@ -283,7 +283,7 @@ export function Navbar() {
                   <span className="text-[11px] font-semibold text-zinc-600">
                     {locale === "fr" ? "Ambiance musicale" : "Ambient audio"}
                   </span>
-                  <MusicPlayer />
+                  <MusicPlayer placement="up" />
                 </div>
               )}
 
