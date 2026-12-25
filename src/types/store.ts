@@ -274,6 +274,11 @@ export interface StoreSettings {
   supportEmail: string;
   bankIban: string;
   bankBic: string;
+  socialInstagram?: string;
+  socialFacebook?: string;
+  socialTiktok?: string;
+  socialWhatsapp?: string;
+  socialX?: string;
 }
 
 export type ReviewStatus = "pending" | "published" | "hidden";

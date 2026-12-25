@@ -546,6 +546,58 @@ export function AdminSettings() {
                 Activer l&apos;ambiance musicale sur la boutique
               </label>
             </div>
+
+            <div className="sm:col-span-2 mt-2 border-t border-zinc-100 pt-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Réseaux sociaux (affichés en pied de page — laissez vide pour masquer)
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">Instagram</label>
+              <input
+                type="url"
+                value={settings.socialInstagram || ""}
+                onChange={(e) => setSettings({ ...settings, socialInstagram: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">Facebook</label>
+              <input
+                type="url"
+                value={settings.socialFacebook || ""}
+                onChange={(e) => setSettings({ ...settings, socialFacebook: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">TikTok</label>
+              <input
+                type="url"
+                value={settings.socialTiktok || ""}
+                onChange={(e) => setSettings({ ...settings, socialTiktok: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">WhatsApp (lien wa.me)</label>
+              <input
+                type="url"
+                value={settings.socialWhatsapp || ""}
+                onChange={(e) => setSettings({ ...settings, socialWhatsapp: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">X (Twitter)</label>
+              <input
+                type="url"
+                value={settings.socialX || ""}
+                onChange={(e) => setSettings({ ...settings, socialX: e.target.value })}
+                className="input-field"
+              />
+            </div>
+
             <div className="sm:col-span-2 pt-2">
               <button
                 type="submit"

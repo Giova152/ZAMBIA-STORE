@@ -221,6 +221,11 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     supportEmail: z.string().email(),
     bankIban: z.string().min(8).max(60),
     bankBic: z.string().min(4).max(24),
+    socialInstagram: z.string().max(240).optional(),
+    socialFacebook: z.string().max(240).optional(),
+    socialTiktok: z.string().max(240).optional(),
+    socialWhatsapp: z.string().max(240).optional(),
+    socialX: z.string().max(240).optional(),
     promoCodes: z
       .array(
         z.object({
@@ -687,6 +692,11 @@ export async function POST(req: NextRequest) {
           supportEmail: input.supportEmail.trim(),
           bankIban: input.bankIban.trim(),
           bankBic: input.bankBic.trim(),
+          socialInstagram: input.socialInstagram?.trim() || "",
+          socialFacebook: input.socialFacebook?.trim() || "",
+          socialTiktok: input.socialTiktok?.trim() || "",
+          socialWhatsapp: input.socialWhatsapp?.trim() || "",
+          socialX: input.socialX?.trim() || "",
           promoCodes: input.promoCodes.map((p) => ({
             code: p.code.trim().toUpperCase(),
             discountPercent: p.discountPercent,

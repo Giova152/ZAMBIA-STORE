@@ -30,6 +30,11 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   supportEmail: "sav@zambia-store.com",
   bankIban: "FR76 3000 6000 0112 3456 7890 189",
   bankBic: "ZMBIFRPPXXX",
+  socialInstagram: "https://instagram.com",
+  socialFacebook: "https://facebook.com",
+  socialTiktok: "https://tiktok.com",
+  socialWhatsapp: "https://wa.me/2290100000000",
+  socialX: "",
 };
 
 const INITIAL_COLORS: StoreColor[] = [

@@ -10,10 +10,25 @@ import {
   MobileMoneyBadge,
   VisaBadge,
 } from "@/components/PaymentIcons";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TikTokIcon,
+  WhatsAppIcon,
+  XBrandIcon,
+} from "@/components/SocialIcons";
 
 export function Footer() {
   const { locale, settings } = useStore();
   const t = getDict(locale);
+
+  const socials = [
+    { href: settings.socialInstagram, label: "Instagram", icon: InstagramIcon },
+    { href: settings.socialFacebook, label: "Facebook", icon: FacebookIcon },
+    { href: settings.socialTiktok, label: "TikTok", icon: TikTokIcon },
+    { href: settings.socialWhatsapp, label: "WhatsApp", icon: WhatsAppIcon },
+    { href: settings.socialX, label: "X", icon: XBrandIcon },
+  ].filter((s) => Boolean(s.href && s.href.trim().length > 0));
 
   return (
     <footer className="bg-atelier-dark mt-16 border-t border-white/10 pb-20 text-sand-100 lg:pb-0">
@@ -38,6 +53,27 @@ export function Footer() {
             <MastercardBadge />
             <MobileMoneyBadge />
           </div>
+
+          {socials.length > 0 && (
+            <div className="mt-5 flex items-center gap-2.5">
+              {socials.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={item.label}
+                    title={item.label}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-zinc-300 transition hover:border-white/40 hover:bg-white/15 hover:text-white"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* 2 Clean Essential Columns (no link bloat) */}
