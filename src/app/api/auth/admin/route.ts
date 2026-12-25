@@ -5,6 +5,8 @@ import {
   createAdminSessionToken,
   getAdminSessionFromRequest,
 } from "@/lib/auth-session";
+import { readStoreAsync } from "@/lib/store-server";
+import { verifyStaffPassword } from "@/lib/staff-auth";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -76,6 +78,20 @@ export async function POST(req: NextRequest) {
         email: editorEmail,
         role: "content_manager",
       };
+    } else {
+      // Vérifier les collaborateurs ajoutés depuis /zsadmin?tab=audit
+      const store = await readStoreAsync();
+      const member = (store.staff || []).find(
+        (m) => m.email.toLowerCase() === email && m.active
+      );
+      if (member && verifyStaffPassword(password, member.passwordHash)) {
+        matchedUser = {
+          id: member.id,
+          fullName: member.fullName,
+          email: member.email,
+          role: member.role,
+        };
+      }
     }
 
     if (!matchedUser) {

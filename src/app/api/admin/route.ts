@@ -8,6 +8,7 @@ import {
   writeStoreAsync,
 } from "@/lib/store-server";
 import { sendOrderStatusUpdateEmail, sendSupportTicketEmail } from "@/lib/email";
+import { hashStaffPassword } from "@/lib/staff-auth";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
 import {
@@ -40,6 +41,17 @@ export async function GET(req: NextRequest) {
   const store = await readStoreAsync();
   const lowStockVariants = store.variants.filter((v) => v.stock <= 3 && v.status !== "disabled");
 
+  const primaryAdminEmail = (process.env.ADMIN_EMAIL || "admin@zambia-store.com").toLowerCase();
+  const safeStaff = (store.staff || []).map((m) => ({
+    id: m.id,
+    fullName: m.fullName,
+    email: m.email,
+    role: m.role,
+    active: m.active,
+    createdAt: m.createdAt,
+    isOwner: false,
+  }));
+
   return NextResponse.json({
     runtime: getRuntimeModeInfo(),
     role: actor.role,
@@ -56,6 +68,18 @@ export async function GET(req: NextRequest) {
     },
     ...store,
     reviews: store.reviews || [],
+    staff: [
+      {
+        id: "usr-owner-primary",
+        fullName: "Administrateur principal ZAMBIA STORE",
+        email: primaryAdminEmail,
+        role: "admin",
+        active: true,
+        createdAt: "2026-11-01T00:00:00Z",
+        isOwner: true,
+      },
+      ...safeStaff,
+    ],
     lowStockVariants: lowStockVariants.slice(0, 30),
   });
 }
@@ -174,6 +198,22 @@ const AdminActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("delete_review"),
     reviewId: z.string(),
+  }),
+  z.object({
+    action: z.literal("create_staff"),
+    fullName: z.string().min(2, "Nom requis").max(100),
+    email: z.string().email("E-mail invalide"),
+    password: z.string().min(8, "8 caractères minimum").max(128),
+    role: z.enum(["admin", "content_manager"]),
+  }),
+  z.object({
+    action: z.literal("toggle_staff"),
+    staffId: z.string(),
+    active: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("delete_staff"),
+    staffId: z.string(),
   }),
   z.object({
     action: z.literal("create_post"),
@@ -570,6 +610,87 @@ export async function POST(req: NextRequest) {
           entityType: "product",
           entityId: removed.productId,
           details: `Suppression avis ${removed.id} (${removed.authorName})`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ deleted: true });
+      }
+
+      case "create_staff": {
+        if (!Array.isArray(store.staff)) store.staff = [];
+        const cleanEmail = input.email.trim().toLowerCase();
+        const ownerEmail = (process.env.ADMIN_EMAIL || "admin@zambia-store.com").toLowerCase();
+        if (
+          cleanEmail === ownerEmail ||
+          store.staff.some((m) => m.email.toLowerCase() === cleanEmail)
+        ) {
+          return NextResponse.json(
+            { error: "Cet e-mail possède déjà un accès back-office." },
+            { status: 409 }
+          );
+        }
+
+        const newMember = {
+          id: `stf-${Date.now()}`,
+          fullName: input.fullName.trim(),
+          email: cleanEmail,
+          role: input.role,
+          passwordHash: hashStaffPassword(input.password),
+          active: true,
+          createdAt: now,
+        };
+        store.staff.push(newMember);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "staff.created",
+          entityType: "settings",
+          entityId: newMember.id,
+          details: `Ajout du collaborateur "${newMember.fullName}" (${newMember.email}, rôle ${newMember.role})`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({
+          staffMember: {
+            id: newMember.id,
+            fullName: newMember.fullName,
+            email: newMember.email,
+            role: newMember.role,
+            active: newMember.active,
+            createdAt: newMember.createdAt,
+            isOwner: false,
+          },
+        });
+      }
+
+      case "toggle_staff": {
+        if (!Array.isArray(store.staff)) store.staff = [];
+        const member = store.staff.find((m) => m.id === input.staffId);
+        if (!member) {
+          return NextResponse.json({ error: "Collaborateur introuvable." }, { status: 404 });
+        }
+        member.active = input.active;
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: input.active ? "staff.activated" : "staff.suspended",
+          entityType: "settings",
+          entityId: member.id,
+          details: `Accès ${input.active ? "réactivé" : "suspendu"} pour ${member.email}`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ updated: true });
+      }
+
+      case "delete_staff": {
+        if (!Array.isArray(store.staff)) store.staff = [];
+        const idx = store.staff.findIndex((m) => m.id === input.staffId);
+        if (idx === -1) {
+          return NextResponse.json({ error: "Collaborateur introuvable." }, { status: 404 });
+        }
+        const [removed] = store.staff.splice(idx, 1);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "staff.deleted",
+          entityType: "settings",
+          entityId: removed.id,
+          details: `Suppression de l'accès back-office de ${removed.email}`,
         });
         await writeStoreAsync(store);
         return NextResponse.json({ deleted: true });

@@ -297,6 +297,16 @@ export interface ProductReview {
   createdAt: string;
 }
 
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  email: string;
+  role: "admin" | "content_manager";
+  passwordHash: string;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface RuntimeStoreData {
   settings: StoreSettings;
   colors: StoreColor[];
@@ -306,6 +316,7 @@ export interface RuntimeStoreData {
   tickets: SupportTicket[];
   posts: BlogPost[];
   reviews?: ProductReview[];
+  staff?: StaffMember[];
   users: StoreUser[];
   auditLogs: AuditLog[];
   socialQueue: SocialQueueItem[];
