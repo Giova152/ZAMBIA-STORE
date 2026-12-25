@@ -35,9 +35,17 @@ const CreateOrderSchema = z.object({
     .min(1, "Le panier ne peut pas être vide"),
   promoCode: z.string().max(30).optional(),
   paymentMethod: z
-    .enum(["demo_sandbox", "mobile_money_demo", "bank_transfer_demo"])
-    .default("demo_sandbox"),
+    .enum([
+      "stripe",
+      "feexpay_momo",
+      "demo_sandbox",
+      "mobile_money_demo",
+      "bank_transfer_demo",
+    ])
+    .default("stripe"),
   paymentIntentId: z.string().max(120).optional(),
+  stripePaymentIntentId: z.string().max(120).optional(),
+  feexpayReference: z.string().max(120).optional(),
   consumerAnswer: z
     .object({
       motivation: z.enum([
@@ -220,7 +228,11 @@ export async function POST(req: NextRequest) {
       currency: "EUR",
       status: initialStatus,
       paymentMethod: input.paymentMethod,
-      paymentRef: input.paymentIntentId || `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`,
+      paymentRef:
+        input.feexpayReference ||
+        input.stripePaymentIntentId ||
+        input.paymentIntentId ||
+        `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`,
       consumerAnswer: input.consumerAnswer
         ? {
             ...input.consumerAnswer,

@@ -27,6 +27,7 @@ import {
 import { ConsumerStudyAnswer } from "@/types/store";
 import { MastercardBadge, VisaBadge } from "@/components/PaymentIcons";
 import { StripeCardForm } from "@/components/StripeCardForm";
+import { FeexPayMomoForm } from "@/components/FeexPayMomoForm";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -89,16 +90,13 @@ function CheckoutContent() {
   const [appliedPromo, setAppliedPromo] = useState(initialPromo);
   const [promoMsg, setPromoMsg] = useState("");
 
-  // Payment method (Stripe by default for card payments, plus Mobile Money & Bank Transfer)
+  // Payment method (Stripe for card, FeexPay for Mobile Money, plus Bank Transfer)
   const [paymentMethod, setPaymentMethod] = useState<
-    "stripe" | "mobile_money_demo" | "bank_transfer_demo"
+    "stripe" | "feexpay_momo" | "bank_transfer_demo"
   >("stripe");
   const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
     string | null
   >(null);
-
-  const [mobileOperator, setMobileOperator] = useState("Orange Money");
-  const [mobileNumber, setMobileNumber] = useState("");
 
   // Optional consumer study
   const [motivation, setMotivation] = useState<ConsumerStudyAnswer["motivation"] | "">("");
@@ -164,11 +162,27 @@ function CheckoutContent() {
     }
   };
 
+  const validateShippingFields = (): string | null => {
+    if (
+      customerName.trim().length < 2 ||
+      !customerEmail.includes("@") ||
+      line1.trim().length < 3 ||
+      postalCode.trim().length < 2 ||
+      city.trim().length < 2 ||
+      country.trim().length < 2
+    ) {
+      return locale === "fr"
+        ? "Veuillez d'abord renseigner vos coordonnées et votre adresse de livraison ci-dessus."
+        : "Please complete your contact and shipping address fields above first.";
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    // Paiement Stripe déjà confirmé côté client via Stripe Elements
+    // Paiement Stripe ou FeexPay géré directement dans le module dédié
     if (paymentMethod === "stripe") {
       if (!stripePaymentIntentId) {
         setError(
@@ -179,26 +193,20 @@ function CheckoutContent() {
         return;
       }
       setProcessingStep("confirm");
-      await createOrder(stripePaymentIntentId);
+      await createOrder({ stripePaymentIntentId });
       return;
     }
 
-    if (paymentMethod === "mobile_money_demo" && mobileNumber.replace(/\D/g, "").length < 8) {
-      setError(
-        locale === "fr"
-          ? "Veuillez saisir un numéro Mobile Money valide."
-          : "Please enter a valid Mobile Money phone number."
-      );
+    if (paymentMethod === "feexpay_momo") {
       return;
     }
 
     try {
-      // Realistic secure payment flow steps
+      // Virement bancaire
       setProcessingStep("ssl");
-      await new Promise((r) => setTimeout(r, 650));
+      await new Promise((r) => setTimeout(r, 500));
 
       setProcessingStep("3ds");
-      // Authorize payment token (ONLY last4 + brand sent, NEVER full card number or CVC!)
       const payRes = await fetch("/api/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -206,7 +214,6 @@ function CheckoutContent() {
           amountCents: totalCents,
           currency: "EUR",
           method: paymentMethod,
-          mobileOperator: paymentMethod === "mobile_money_demo" ? mobileOperator : undefined,
           customerEmail: customerEmail.trim(),
         }),
       });
@@ -217,18 +224,25 @@ function CheckoutContent() {
         return;
       }
 
-      await new Promise((r) => setTimeout(r, 750));
       setProcessingStep("confirm");
-
-      await createOrder(undefined);
+      await createOrder({});
     } catch {
       setError("Erreur réseau. Veuillez réessayer.");
       setProcessingStep("");
     }
   };
 
-  async function createOrder(paymentIntentId: string | undefined) {
+  async function createOrder(refs: {
+    stripePaymentIntentId?: string;
+    feexpayReference?: string;
+  }) {
     // Create official order & decrement stock
+    const resolvedMethod = refs.stripePaymentIntentId
+      ? "stripe"
+      : refs.feexpayReference
+      ? "feexpay_momo"
+      : paymentMethod;
+
     const payload = {
       userId: currentUser?.id,
       customerName: customerName.trim(),
@@ -248,8 +262,9 @@ function CheckoutContent() {
         customPrintText: c.customPrintText,
       })),
       promoCode: appliedPromo || undefined,
-      paymentMethod: paymentIntentId ? "stripe" : paymentMethod,
-      stripePaymentIntentId,
+      paymentMethod: resolvedMethod,
+      stripePaymentIntentId: refs.stripePaymentIntentId,
+      feexpayReference: refs.feexpayReference,
       consumerAnswer:
         motivation && studyConsent
           ? {
@@ -473,16 +488,16 @@ function CheckoutContent() {
               <button
                 type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
-                  paymentMethod === "mobile_money_demo"
+                  paymentMethod === "feexpay_momo"
                     ? "border-zinc-950 bg-zinc-50 shadow-sm"
                     : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
-                onClick={() => setPaymentMethod("mobile_money_demo")}
+                onClick={() => setPaymentMethod("feexpay_momo")}
               >
                 <Smartphone className="mb-2 h-5 w-5 text-copper-600" />
                 <p className="text-sm font-bold text-zinc-950">Mobile Money</p>
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  Orange, MTN, Airtel, Wave
+                  MTN, Moov, Orange, Celtiis (FeexPay)
                 </p>
               </button>
 
@@ -514,7 +529,7 @@ function CheckoutContent() {
                 onSuccess={(paymentIntentId) => {
                   setStripePaymentIntentId(paymentIntentId);
                   setProcessingStep("confirm");
-                  createOrder(paymentIntentId);
+                  createOrder({ stripePaymentIntentId: paymentIntentId });
                 }}
                 onError={(msg) => setError(msg)}
                 disabled={Boolean(processingStep)}
@@ -522,46 +537,21 @@ function CheckoutContent() {
               />
             )}
 
-            {/* Mobile Money Fields */}
-            {paymentMethod === "mobile_money_demo" && (
-              <div className="mt-5 space-y-4 rounded-2xl border border-zinc-200 bg-zinc-50/80 p-4">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {["Orange Money", "MTN MoMo", "Airtel Money", "Wave"].map((op) => (
-                    <button
-                      key={op}
-                      type="button"
-                      onClick={() => setMobileOperator(op)}
-                      className={`rounded-xl border-2 py-2 text-xs font-bold transition ${
-                        mobileOperator === op
-                          ? "border-copper-600 bg-white text-copper-700"
-                          : "border-zinc-200 bg-white text-zinc-700"
-                      }`}
-                    >
-                      {op}
-                    </button>
-                  ))}
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-800">
-                    {locale === "fr"
-                      ? `Numéro ${mobileOperator} *`
-                      : `${mobileOperator} phone number *`}
-                  </label>
-                  <input
-                    required
-                    type="tel"
-                    value={mobileNumber}
-                    onChange={(e) => setMobileNumber(e.target.value)}
-                    placeholder="+260 97 000 0000"
-                    className="input-field mt-1"
-                  />
-                </div>
-                <p className="text-[11px] text-zinc-500">
-                  {locale === "fr"
-                    ? "Une demande de confirmation push sera déclenchée sur votre téléphone lors de la validation."
-                    : "A push confirmation prompt will be triggered on your phone upon checkout."}
-                </p>
-              </div>
+            {/* Mobile Money via FeexPay */}
+            {paymentMethod === "feexpay_momo" && (
+              <FeexPayMomoForm
+                amountCents={totalCents}
+                customerName={customerName}
+                customerEmail={customerEmail}
+                locale={locale}
+                disabled={Boolean(processingStep)}
+                onBeforeInitiate={validateShippingFields}
+                onSuccess={(feexpayReference) => {
+                  setProcessingStep("confirm");
+                  createOrder({ feexpayReference });
+                }}
+                onError={(msg) => setError(msg)}
+              />
             )}
 
             {/* Bank Transfer Info (pilotée depuis /admin) */}
@@ -755,7 +745,7 @@ function CheckoutContent() {
               </div>
             </dl>
 
-            {paymentMethod !== "stripe" && (
+            {paymentMethod === "bank_transfer_demo" && (
               <button
                 type="submit"
                 disabled={Boolean(processingStep)}
@@ -763,8 +753,8 @@ function CheckoutContent() {
               >
                 <Lock className="h-4 w-4" />
                 {locale === "fr"
-                  ? `Payer ${formatPrice(totalCents, locale)}`
-                  : `Pay ${formatPrice(totalCents, locale)}`}
+                  ? `Confirmer (${formatPrice(totalCents, locale)})`
+                  : `Confirm (${formatPrice(totalCents, locale)})`}
               </button>
             )}
           </div>
@@ -782,13 +772,9 @@ function CheckoutContent() {
                   ? "Connexion sécurisée SSL..."
                   : "Connecting via SSL..."
                 : processingStep === "3ds"
-                ? paymentMethod === "mobile_money_demo"
-                  ? locale === "fr"
-                    ? `Validation ${mobileOperator} en cours...`
-                    : `Confirming ${mobileOperator}...`
-                  : locale === "fr"
-                  ? "Vérification 3D Secure..."
-                  : "3D Secure Verification..."
+                ? locale === "fr"
+                  ? "Vérification sécurisée..."
+                  : "Secure verification..."
                 : locale === "fr"
                 ? "Paiement autorisé ! Création du reçu..."
                 : "Payment authorized! Generating receipt..."}

@@ -146,7 +146,12 @@ export interface Order {
   totalCents: number;
   currency: "EUR";
   status: OrderStatus;
-  paymentMethod: "demo_sandbox" | "mobile_money_demo" | "bank_transfer_demo";
+  paymentMethod:
+    | "stripe"
+    | "feexpay_momo"
+    | "demo_sandbox"
+    | "mobile_money_demo"
+    | "bank_transfer_demo";
   paymentRef: string;
   consumerAnswer?: ConsumerStudyAnswer;
   internalNotes: string;
