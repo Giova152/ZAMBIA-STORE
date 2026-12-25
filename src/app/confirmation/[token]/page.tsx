@@ -87,10 +87,26 @@ function getCongratsMessage(
   };
 }
 
+function getPaymentMethodLabel(method: Order["paymentMethod"], locale: Locale): string {
+  const isFr = locale === "fr";
+  switch (method) {
+    case "stripe":
+      return isFr ? "Carte bancaire (Stripe)" : "Credit / Debit Card (Stripe)";
+    case "feexpay_momo":
+      return isFr ? "Mobile Money (FeexPay)" : "Mobile Money (FeexPay)";
+    case "bank_transfer_demo":
+      return isFr ? "Virement bancaire" : "Bank Transfer";
+    case "mobile_money_demo":
+      return "Mobile Money";
+    default:
+      return isFr ? "Carte bancaire" : "Card";
+  }
+}
+
 export default function ConfirmationPage() {
   const params = useParams();
   const token = String(params?.token || "");
-  const { locale } = useStore();
+  const { locale, settings } = useStore();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -111,40 +127,110 @@ export default function ConfirmationPage() {
 
   const handleDownloadReceipt = () => {
     if (!order) return;
-    const lines = [
-      "==============================================",
-      "           ZAMBIA STORE — REÇU OFFICIEL       ",
-      "==============================================",
-      `Référence : ${order.reference}`,
-      `Date      : ${formatDate(order.createdAt, locale)}`,
-      `Statut    : ${getOrderStatusLabel(order.status, locale)}`,
-      `Paiement  : ${order.paymentMethod} (${order.paymentRef})`,
-      "----------------------------------------------",
-      `Client    : ${order.customerName}`,
-      `E-mail    : ${order.customerEmail}`,
-      `Adresse   : ${order.shippingAddress.line1}, ${order.shippingAddress.postalCode} ${order.shippingAddress.city}, ${order.shippingAddress.country}`,
-      "----------------------------------------------",
-      "ARTICLES :",
-      ...order.items.map(
-        (i) =>
-          `- ${i.quantity}x ${i.productTitle} (${i.size}, ${i.colorName}, ${i.material}, ${i.style}${
-            i.customPrintText ? `, Perso: "${i.customPrintText}"` : ""
-          }) : ${(i.unitPriceCents * i.quantity / 100).toFixed(2)} €`
-      ),
-      "----------------------------------------------",
-      `Sous-total : ${(order.subtotalCents / 100).toFixed(2)} €`,
-      `Réduction  : -${(order.discountCents / 100).toFixed(2)} €`,
-      `Livraison  : ${(order.shippingCents / 100).toFixed(2)} €`,
-      `TOTAL TTC  : ${(order.totalCents / 100).toFixed(2)} €`,
-      "==============================================",
-      "Aucune donnée de carte bancaire n'est stockée.",
-    ].join("\n");
+    const payLabel = getPaymentMethodLabel(order.paymentMethod, locale);
+    const rowsHtml = order.items
+      .map(
+        (i) => `
+        <tr>
+          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;">
+            <strong>${i.productTitle}</strong><br/>
+            <span style="font-size:12px;color:#71717a;">${i.size} · ${i.colorName} · ${i.material}${
+              i.customPrintText ? ` · Personnalisation : "${i.customPrintText}"` : ""
+            }</span>
+          </td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;text-align:center;">${i.quantity}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;text-align:right;font-weight:700;">${(
+            (i.unitPriceCents * i.quantity) /
+            100
+          ).toFixed(2)} €</td>
+        </tr>`
+      )
+      .join("");
 
-    const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+    const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+  <meta charset="utf-8" />
+  <title>Facture ${order.reference} — ${settings.storeName}</title>
+</head>
+<body style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#f6f3ee;padding:32px 16px;color:#0a0a0b;">
+  <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e4e4e7;overflow:hidden;">
+    <div style="background:#0a0a0b;color:#ffffff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:18px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;">${settings.storeName}</div>
+        <div style="font-size:12px;color:#a1a1aa;margin-top:4px;">Facture / Reçu officiel</div>
+      </div>
+      <div style="text-align:right;font-size:12px;">
+        <div style="font-weight:700;">${order.reference}</div>
+        <div style="color:#a1a1aa;">${formatDate(order.createdAt, locale)}</div>
+      </div>
+    </div>
+    <div style="padding:28px;">
+      <div style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px;font-size:13px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Client</div>
+          <div style="font-weight:700;margin-top:4px;">${order.customerName}</div>
+          <div style="color:#52525b;">${order.customerEmail}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Livraison</div>
+          <div style="margin-top:4px;color:#27272a;">${order.shippingAddress.line1}${
+            order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ""
+          }<br/>${order.shippingAddress.postalCode} ${order.shippingAddress.city}, ${
+            order.shippingAddress.country
+          }</div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Paiement</div>
+          <div style="font-weight:700;margin-top:4px;">${payLabel}</div>
+          <div style="font-family:monospace;font-size:11px;color:#52525b;">Réf. ${order.paymentRef}</div>
+          <div style="font-size:11px;color:#047857;font-weight:600;margin-top:2px;">${getOrderStatusLabel(
+            order.status,
+            locale
+          )}</div>
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="border-bottom:2px solid #0a0a0b;text-align:left;font-size:11px;text-transform:uppercase;color:#71717a;">
+            <th style="padding:8px;">Article</th>
+            <th style="padding:8px;text-align:center;">Qté</th>
+            <th style="padding:8px;text-align:right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div style="margin-top:20px;margin-left:auto;max-width:260px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sous-total</span><span>${(
+          order.subtotalCents / 100
+        ).toFixed(2)} €</span></div>
+        ${
+          order.discountCents > 0
+            ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#047857;"><span>Réduction</span><span>-${(
+                order.discountCents / 100
+              ).toFixed(2)} €</span></div>`
+            : ""
+        }
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Livraison</span><span>${
+          order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
+        }</span></div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:2px solid #0a0a0b;font-size:16px;font-weight:800;"><span>Total TTC</span><span>${(
+          order.totalCents / 100
+        ).toFixed(2)} €</span></div>
+      </div>
+    </div>
+    <div style="background:#fafafa;border-top:1px solid #f4f4f5;padding:16px 28px;font-size:11px;color:#71717a;">
+      ${settings.storeName} — Merci pour votre confiance. Aucune donnée bancaire n'est stockée.
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Recu-ZAMBIA-STORE-${order.reference}.txt`;
+    a.download = `Facture-${settings.storeName.replace(/\s+/g, "-")}-${order.reference}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -200,16 +286,20 @@ export default function ConfirmationPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-sand-200 pb-5">
           <div>
             <h2 className="font-display text-xl font-bold text-obsidian-900">
-              {locale === "fr" ? "Reçu & Récapitulatif" : "Receipt & Summary"}
+              {locale === "fr" ? "Facture & Reçu officiel" : "Official Invoice & Receipt"}
             </h2>
-            <p className="mt-0.5 text-xs text-obsidian-700/70">
-              {formatDate(order.createdAt, locale)} • Ref. paiement : {order.paymentRef}
+            <p className="mt-1 text-xs text-obsidian-700/80">
+              {formatDate(order.createdAt, locale)} •{" "}
+              <strong className="text-obsidian-900">
+                {getPaymentMethodLabel(order.paymentMethod, locale)}
+              </strong>{" "}
+              • Réf. <span className="font-mono">{order.paymentRef}</span>
             </p>
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={handleDownloadReceipt} className="btn-secondary py-2 text-xs">
               <Download className="h-3.5 w-3.5" />
-              {locale === "fr" ? "Télécharger le reçu" : "Download receipt"}
+              {locale === "fr" ? "Télécharger la facture" : "Download invoice"}
             </button>
             <button
               type="button"
@@ -221,6 +311,25 @@ export default function ConfirmationPage() {
             </button>
           </div>
         </div>
+
+        {order.paymentMethod === "bank_transfer_demo" && order.status === "en_attente_paiement" && (
+          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 space-y-1">
+            <p className="font-bold">
+              {locale === "fr"
+                ? "Instructions de virement bancaire"
+                : "Bank transfer instructions"}
+            </p>
+            <p>
+              IBAN : <span className="font-mono font-semibold">{settings.bankIban}</span> · BIC :{" "}
+              <span className="font-mono font-semibold">{settings.bankBic}</span>
+            </p>
+            <p>
+              {locale === "fr"
+                ? `Indiquez la référence ${order.reference} en libellé du virement.`
+                : `Include reference ${order.reference} in your wire transfer memo.`}
+            </p>
+          </div>
+        )}
 
         <div className="mt-5 grid gap-6 sm:grid-cols-2 text-sm">
           <div>
