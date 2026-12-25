@@ -105,6 +105,9 @@ export default function HomePage() {
           <img
             src="/images/hero-zambia.jpg"
             alt="ZAMBIA STORE Collection 2026"
+            loading="eager"
+            width="1200"
+            height="800"
             className="h-full w-full object-cover object-center opacity-70"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/90 via-zinc-950/60 to-transparent" />

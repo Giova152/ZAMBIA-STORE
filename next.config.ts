@@ -2,9 +2,16 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    unoptimized: true,
-    // Restreindre les domaines d'images autorisés (ajoute tes domaines si nécessaire)
-    // domains: ["zambia-store-one.vercel.app"],
+    // Optimisation automatique des images activée (WebP, compression, resize)
+    // Toutes les images sont stockées localement dans /public/images
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "zambia-store-one.vercel.app",
+        port: "",
+        pathname: "/**",
+      },
+    ],
   },
   async headers() {
     return [
