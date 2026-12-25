@@ -8,6 +8,8 @@ import {
   MessageSquare,
   Paperclip,
   Search,
+  Upload,
+  X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, getTicketStatusLabel } from "@/lib/format";
@@ -273,24 +275,70 @@ export default function SavPage() {
             </div>
 
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-obsidian-800">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-obsidian-800">
                 <Paperclip className="h-3.5 w-3.5 text-copper-600" />
                 {locale === "fr"
-                  ? "Pièces jointes (max 3 fichiers • JPG, PNG, WEBP, PDF • 2 Mo max)"
-                  : "Attachments (max 3 files • JPG, PNG, WEBP, PDF • 2 MB max)"}
+                  ? "Pièces jointes (facultatif)"
+                  : "Attachments (optional)"}
+              </p>
+
+              <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-4 py-3 transition hover:border-zinc-950 hover:bg-white">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-zinc-200 text-zinc-700">
+                    <Upload className="h-4 w-4" />
+                  </span>
+                  <div className="text-left">
+                    <p className="text-xs font-bold text-zinc-900">
+                      {locale === "fr"
+                        ? "Ajouter une photo ou un PDF"
+                        : "Add a photo or PDF"}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {locale === "fr"
+                        ? "JPG, PNG, WEBP, PDF · max 3 fichiers (2 Mo)"
+                        : "JPG, PNG, WEBP, PDF · max 3 files (2 MB)"}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[11px] font-bold text-zinc-800">
+                  {locale === "fr" ? "Parcourir" : "Browse"}
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
               </label>
-              <input
-                type="file"
-                multiple
-                accept=".jpg,.jpeg,.png,.webp,.pdf"
-                onChange={handleFileChange}
-                className="mt-1.5 block w-full text-xs text-obsidian-700 file:mr-3 file:rounded-full file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-obsidian-900 hover:file:bg-sand-200"
-              />
-              {fileError && <p className="mt-1 text-xs text-red-600">{fileError}</p>}
+
+              {fileError && <p className="mt-1.5 text-xs font-medium text-red-600">{fileError}</p>}
+
               {attachments.length > 0 && (
-                <p className="mt-1 text-xs text-emeraldBrand-700">
-                  {attachments.map((a) => a.name).join(", ")}
-                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {attachments.map((a, idx) => (
+                    <span
+                      key={`${a.name}-${idx}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-800"
+                    >
+                      <Paperclip className="h-3 w-3 text-zinc-400" />
+                      <span className="max-w-[180px] truncate">{a.name}</span>
+                      <span className="text-[10px] text-zinc-400">
+                        ({Math.max(1, Math.round(a.sizeBytes / 1024))} Ko)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="ml-0.5 rounded-full p-0.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+                        aria-label="Retirer le fichier"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
 
