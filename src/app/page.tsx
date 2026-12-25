@@ -147,38 +147,41 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Elevated Frosted-Glass Trust Strip */}
+      {/* Architectural Trust Strip */}
       <section className="relative z-10 mx-auto -mt-6 max-w-7xl px-4 sm:px-6">
-        <div className="card-surface grid grid-cols-2 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-4">
+        <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.16)] backdrop-blur-md lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">
           {[
             {
               icon: Truck,
               title: locale === "fr" ? "Livraison offerte dès 80 €" : "Free shipping €80+",
-              sub: locale === "fr" ? "Suivi sécurisé inclus" : "Secure tracking included",
+              sub: locale === "fr" ? "Suivi inclus sur chaque colis" : "Tracking on every parcel",
             },
             {
               icon: Scissors,
-              title: locale === "fr" ? "Flocage Atelier" : "Atelier Custom Print",
+              title: locale === "fr" ? "Flocage sur-mesure" : "Custom atelier print",
               sub: locale === "fr" ? "Nom, numéro & écusson" : "Name, number & patch",
             },
             {
               icon: RotateCcw,
-              title: locale === "fr" ? "Échange taille 14 jours" : "14-Day Size Exchange",
-              sub: locale === "fr" ? "SAV dédié & réactif" : "Dedicated support team",
+              title: locale === "fr" ? "Échanges sous 14 jours" : "14-day exchanges",
+              sub: locale === "fr" ? "Service client réactif" : "Dedicated support team",
             },
             {
               icon: ShieldCheck,
-              title: locale === "fr" ? "Paiement 100 % sécurisé" : "100% Secure Checkout",
-              sub: locale === "fr" ? "Transactions chiffrées SSL" : "SSL encrypted payments",
+              title: locale === "fr" ? "Paiement sécurisé" : "Secure checkout",
+              sub: locale === "fr" ? "Carte, Mobile Money & virement" : "Card, Mobile Money & transfer",
             },
-          ].map((item) => (
-            <div key={item.title} className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-zinc-950 shadow-xs ring-1 ring-zinc-200">
-                <item.icon className="h-4 w-4 text-copper-600" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-zinc-950">{item.title}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">{item.sub}</p>
+          ].map((item, idx) => (
+            <div
+              key={item.title}
+              className={`flex items-center gap-3.5 px-4 py-4 sm:px-6 sm:py-5 ${
+                idx < 2 ? "border-b border-zinc-100 lg:border-b-0" : ""
+              } ${idx % 2 === 0 ? "border-r border-zinc-100 lg:border-r-0" : ""}`}
+            >
+              <item.icon className="h-5 w-5 shrink-0 stroke-[1.6] text-copper-600" />
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-xs font-semibold text-zinc-950">{item.title}</p>
+                <p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.sub}</p>
               </div>
             </div>
           ))}
