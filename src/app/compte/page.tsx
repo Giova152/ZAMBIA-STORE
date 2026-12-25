@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Heart,
   Loader2,
   LogOut,
@@ -65,6 +67,7 @@ export default function AccountPage() {
   const [phoneInput, setPhoneInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authSuccess, setAuthSuccess] = useState("");
@@ -234,7 +237,6 @@ export default function AccountPage() {
                     type="text"
                     value={fullNameInput}
                     onChange={(e) => setFullNameInput(e.target.value)}
-                    placeholder="Amina Banda"
                     className="input-field mt-1"
                   />
                 </div>
@@ -246,7 +248,6 @@ export default function AccountPage() {
                     type="tel"
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
-                    placeholder="+229 01 97 00 00 00"
                     className="input-field mt-1"
                   />
                 </div>
@@ -260,7 +261,6 @@ export default function AccountPage() {
                 type="email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="vous@exemple.com"
                 className="input-field mt-1"
               />
             </div>
@@ -285,15 +285,32 @@ export default function AccountPage() {
                     </button>
                   )}
                 </div>
-                <input
-                  required
-                  minLength={6}
-                  type="password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="••••••••"
-                  className="input-field mt-1"
-                />
+                <div className="relative mt-1">
+                  <input
+                    required
+                    minLength={6}
+                    type={showPassword ? "text" : "password"}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className="input-field pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 flex items-center justify-center px-3.5 text-zinc-500 transition hover:text-zinc-900"
+                    aria-label={
+                      showPassword
+                        ? locale === "fr"
+                          ? "Masquer le mot de passe"
+                          : "Hide password"
+                        : locale === "fr"
+                        ? "Afficher le mot de passe"
+                        : "Show password"
+                    }
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
             )}
 
