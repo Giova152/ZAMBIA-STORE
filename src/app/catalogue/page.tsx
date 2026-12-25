@@ -160,16 +160,16 @@ function CatalogContent() {
       </div>
 
       {/* Desktop Full Filter Bar */}
-      <div className="card-surface mt-5 hidden p-4 lg:block">
-        <div className="grid gap-3 lg:grid-cols-6">
+      <div className="mt-5 hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-3.5 shadow-[0_8px_24px_-12px_rgba(15,15,18,0.08)] backdrop-blur-md lg:block">
+        <div className="grid gap-2.5 lg:grid-cols-6">
           <div className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.catalog.searchPlaceholder}
-              className="input-field pl-9"
+              className="input-field min-h-0 h-10 pl-9 text-xs"
             />
           </div>
 
@@ -177,7 +177,7 @@ function CatalogContent() {
             value={size}
             onChange={(e) => setSize(e.target.value)}
             aria-label="Taille"
-            className="input-field"
+            className="input-field min-h-0 h-10 text-xs"
           >
             <option value="all">{t.catalog.allSizes}</option>
             {sizes.map((s) => (
@@ -191,7 +191,7 @@ function CatalogContent() {
             value={material}
             onChange={(e) => setMaterial(e.target.value)}
             aria-label="Matière"
-            className="input-field"
+            className="input-field min-h-0 h-10 text-xs"
           >
             <option value="all">{t.catalog.allMaterials}</option>
             {allMaterials.map((m) => (
@@ -205,15 +205,17 @@ function CatalogContent() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as "newest" | "price_asc" | "price_desc")}
             aria-label="Tri"
-            className="input-field"
+            className="input-field min-h-0 h-10 text-xs"
           >
             <option value="newest">{t.catalog.sortNewest}</option>
             <option value="price_asc">{t.catalog.sortPriceAsc}</option>
             <option value="price_desc">{t.catalog.sortPriceDesc}</option>
           </select>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 px-3">
-            <span className="text-xs font-semibold text-zinc-600">Max {maxPriceEur} €</span>
+          <div className="flex h-10 items-center justify-between gap-2.5 rounded-xl border border-zinc-300/90 bg-white px-3">
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-700">
+              Max {maxPriceEur} €
+            </span>
             <input
               type="range"
               min={30}
@@ -221,18 +223,20 @@ function CatalogContent() {
               step={5}
               value={maxPriceEur}
               onChange={(e) => setMaxPriceEur(Number(e.target.value))}
-              className="w-20 accent-zinc-950"
+              className="h-1.5 w-full max-w-[78px] cursor-pointer accent-zinc-950"
             />
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setColorId("all")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                colorId === "all" ? "bg-zinc-950 text-white" : "bg-zinc-100 text-zinc-700"
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                colorId === "all"
+                  ? "bg-zinc-950 text-white"
+                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950"
               }`}
             >
               {locale === "fr" ? "Toutes couleurs" : "All colors"}
@@ -242,17 +246,17 @@ function CatalogContent() {
                 key={c.id}
                 type="button"
                 onClick={() => setColorId(c.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                   colorId === c.id
-                    ? "border-zinc-950 bg-zinc-50 text-zinc-950"
-                    : "border-zinc-200 bg-white text-zinc-700"
+                    ? "border-zinc-950 bg-zinc-950 text-white"
+                    : "border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-400"
                 }`}
               >
                 <span
-                  className="h-3 w-3 rounded-full border border-black/15"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
                   style={{ backgroundColor: c.hexCode }}
                 />
-                {locale === "fr" ? c.commercialName : c.commercialNameEn}
+                <span>{locale === "fr" ? c.commercialName : c.commercialNameEn}</span>
               </button>
             ))}
           </div>
