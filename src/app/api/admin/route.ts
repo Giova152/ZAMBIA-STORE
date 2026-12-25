@@ -1,0 +1,562 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { appendAuditLog, readStore, writeStore } from "@/lib/store-server";
+import { getRuntimeModeInfo } from "@/lib/supabase";
+import { getAdminSessionFromRequest } from "@/lib/auth-session";
+import {
+  BlogPost,
+  ColorStatus,
+  OrderStatus,
+  Product,
+  SocialQueueItem,
+  StoreColor,
+  TicketStatus,
+} from "@/types/store";
+
+function checkRole(req: NextRequest, allowed: Array<"admin" | "content_manager">) {
+  const session = getAdminSessionFromRequest(req);
+  if (!session || !allowed.includes(session.role)) {
+    return null;
+  }
+  return { role: session.role, email: session.email };
+}
+
+export async function GET(req: NextRequest) {
+  const actor = checkRole(req, ["admin", "content_manager"]);
+  if (!actor) {
+    return NextResponse.json(
+      { error: "Accès refusé. Connectez-vous avec un compte Administrateur ou Gestionnaire de contenu." },
+      { status: 403 }
+    );
+  }
+
+  const store = readStore();
+  const lowStockVariants = store.variants.filter((v) => v.stock <= 3 && v.status !== "disabled");
+
+  return NextResponse.json({
+    runtime: getRuntimeModeInfo(),
+    role: actor.role,
+    stats: {
+      totalOrders: store.orders.length,
+      demoRevenueCents: store.orders
+        .filter((o) => !["annulee", "remboursee"].includes(o.status))
+        .reduce((sum, o) => sum + o.totalCents, 0),
+      openTickets: store.tickets.filter((t) => t.status !== "cloture").length,
+      lowStockCount: lowStockVariants.length,
+      totalProducts: store.products.length,
+      publishedColors: store.colors.filter((c) => c.status === "published").length,
+    },
+    ...store,
+    lowStockVariants: lowStockVariants.slice(0, 30),
+  });
+}
+
+const AdminActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("create_product"),
+    title: z.string().min(2).max(120),
+    titleEn: z.string().min(2).max(120),
+    subtitle: z.string().min(2).max(180),
+    description: z.string().min(10).max(1500),
+    category: z.enum(["classique", "oversize", "polo", "capsule"]),
+    basePriceCents: z.number().int().min(500).max(50000),
+    grammageGsm: z.number().int().min(120).max(450),
+    designMotif: z.enum(["minimal", "copper_crest", "lusaka_lines", "emerald_patch", "atelier_back"]),
+    frontImage: z.string().max(300).optional(),
+    backImage: z.string().max(300).optional(),
+  }),
+  z.object({
+    action: z.literal("toggle_product_status"),
+    productId: z.string(),
+    status: z.enum(["draft", "published", "archived"]),
+  }),
+  z.object({
+    action: z.literal("update_product"),
+    productId: z.string(),
+    title: z.string().min(2).max(120),
+    titleEn: z.string().min(2).max(120).optional(),
+    subtitle: z.string().min(2).max(180),
+    description: z.string().min(5).max(1500),
+    category: z.enum(["classique", "oversize", "polo", "capsule"]),
+    basePriceCents: z.number().int().min(100).max(100000),
+    grammageGsm: z.number().int().min(120).max(450),
+    status: z.enum(["draft", "published", "archived"]),
+    featured: z.boolean().optional(),
+    syncVariantsPrice: z.boolean().optional(),
+    frontImage: z.string().max(300).optional(),
+    backImage: z.string().max(300).optional(),
+  }),
+  z.object({
+    action: z.literal("delete_product"),
+    productId: z.string(),
+  }),
+  z.object({
+    action: z.literal("update_variant_stock"),
+    variantId: z.string(),
+    stock: z.number().int().min(0).max(9999),
+    priceCents: z.number().int().min(500).max(50000).optional(),
+  }),
+  z.object({
+    action: z.literal("upsert_color"),
+    id: z.string().optional(),
+    commercialName: z.string().min(2).max(80),
+    commercialNameEn: z.string().min(2).max(80),
+    hexCode: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    internalRef: z.string().min(2).max(40),
+    status: z.enum(["draft", "validated", "published", "archived"]),
+  }),
+  z.object({
+    action: z.literal("update_order"),
+    orderId: z.string(),
+    status: z.enum([
+      "brouillon",
+      "en_attente_paiement",
+      "payee",
+      "en_preparation",
+      "expediee",
+      "livree",
+      "annulee",
+      "remboursee",
+    ]),
+    internalNotes: z.string().max(1000).optional(),
+  }),
+  z.object({
+    action: z.literal("reply_ticket"),
+    ticketId: z.string(),
+    status: z.enum(["nouveau", "en_cours", "reponse_envoyee", "cloture"]),
+    replyBody: z.string().max(2000).optional(),
+  }),
+  z.object({
+    action: z.literal("create_post"),
+    titleFr: z.string().min(4).max(160),
+    excerptFr: z.string().min(10).max(320),
+    contentFr: z.string().min(20).max(4000),
+    titleEn: z.string().min(4).max(160),
+    excerptEn: z.string().min(10).max(320),
+    contentEn: z.string().min(20).max(4000),
+    category: z.enum(["classique", "oversize", "entretien", "atelier"]),
+    published: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("queue_social"),
+    platform: z.enum(["instagram", "facebook_group", "tiktok", "x"]),
+    productSlug: z.string().min(2),
+    caption: z.string().min(5).max(500),
+  }),
+  z.object({
+    action: z.literal("update_settings"),
+    storeName: z.string().min(2).max(60),
+    announcementFr: z.string().min(2).max(200),
+    announcementEn: z.string().min(2).max(200),
+    heroBadgeFr: z.string().min(2).max(80),
+    heroTitleFr: z.string().min(4).max(120),
+    heroSubtitleFr: z.string().min(10).max(320),
+    freeShippingThresholdCents: z.number().int().min(0).max(100000),
+    standardShippingCents: z.number().int().min(0).max(10000),
+    flocageFeeCents: z.number().int().min(0).max(10000),
+    badgeFeeCents: z.number().int().min(0).max(10000),
+    musicEnabled: z.boolean(),
+    retargetingEnabled: z.boolean(),
+    retargetingPromoCode: z.string().max(30),
+    supportEmail: z.string().email(),
+    bankIban: z.string().min(8).max(60),
+    bankBic: z.string().min(4).max(24),
+    promoCodes: z
+      .array(
+        z.object({
+          code: z.string().min(2).max(30),
+          discountPercent: z.number().int().min(1).max(80),
+          active: z.boolean(),
+        })
+      )
+      .max(20),
+  }),
+]);
+
+export async function POST(req: NextRequest) {
+  const actor = checkRole(req, ["admin", "content_manager"]);
+  if (!actor) {
+    return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const parsed = AdminActionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Action invalide.", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const input = parsed.data;
+    // Content manager can only create blog posts & queue social items
+    if (
+      actor.role === "content_manager" &&
+      !["create_post", "queue_social"].includes(input.action)
+    ) {
+      return NextResponse.json(
+        { error: "Votre rôle Gestionnaire de contenu ne permet pas cette action." },
+        { status: 403 }
+      );
+    }
+
+    const store = readStore();
+    const now = new Date().toISOString();
+
+    switch (input.action) {
+      case "create_product": {
+        const slug =
+          input.title
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "") +
+          "-" +
+          Math.floor(100 + Math.random() * 900);
+
+        const newProd: Product = {
+          id: `prod-${Date.now()}`,
+          slug,
+          title: input.title,
+          titleEn: input.titleEn,
+          subtitle: input.subtitle,
+          subtitleEn: input.subtitle,
+          description: input.description,
+          descriptionEn: input.description,
+          category: input.category,
+          status: "published",
+          basePriceCents: input.basePriceCents,
+          grammageGsm: input.grammageGsm,
+          featured: false,
+          isNew: true,
+          validatedDesign: true,
+          designMotif: input.designMotif,
+          careInstructions: "Lavage 30°C sur l'envers. Séchage naturel.",
+          careInstructionsEn: "Wash 30°C inside out. Air dry.",
+          materialsAvailable: ["Coton bio peigné"],
+          stylesAvailable: [input.category === "polo" ? "polo" : input.category === "oversize" ? "oversize" : "col_rond"],
+          frontImage: input.frontImage || undefined,
+          backImage: input.backImage || undefined,
+          createdAt: now,
+        };
+        store.products.unshift(newProd);
+
+        // Create default variants for published colors (S, M, L, XL)
+        const pubColors = store.colors.filter((c) => c.status === "published").slice(0, 3);
+        const defaultSizes: Array<"S" | "M" | "L" | "XL"> = ["S", "M", "L", "XL"];
+        for (const col of pubColors) {
+          for (const size of defaultSizes) {
+            store.variants.push({
+              id: `var-${newProd.id}-${col.id}-${size}`,
+              productId: newProd.id,
+              sku: `ZMB-NEW-${col.internalRef.slice(-3)}-${size}-${Math.floor(10 + Math.random() * 89)}`,
+              size,
+              colorId: col.id,
+              material: "Coton bio peigné",
+              style: newProd.stylesAvailable[0],
+              priceCents: input.basePriceCents,
+              stock: 12,
+              status: "active",
+            });
+          }
+        }
+
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "product.created",
+          entityType: "product",
+          entityId: newProd.id,
+          details: `Création du produit "${newProd.title}" (${input.grammageGsm} g/m²)`,
+        });
+        writeStore(store);
+        return NextResponse.json({ product: newProd });
+      }
+
+      case "toggle_product_status": {
+        const prod = store.products.find((p) => p.id === input.productId);
+        if (!prod) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+        prod.status = input.status;
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "product.status_updated",
+          entityType: "product",
+          entityId: prod.id,
+          details: `Statut du produit "${prod.title}" -> ${input.status}`,
+        });
+        writeStore(store);
+        return NextResponse.json({ product: prod });
+      }
+
+      case "update_product": {
+        const prod = store.products.find((p) => p.id === input.productId);
+        if (!prod) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+        const priceDelta = input.basePriceCents - prod.basePriceCents;
+        prod.title = input.title;
+        if (input.titleEn) prod.titleEn = input.titleEn;
+        prod.subtitle = input.subtitle;
+        prod.description = input.description;
+        prod.category = input.category;
+        prod.basePriceCents = input.basePriceCents;
+        prod.grammageGsm = input.grammageGsm;
+        prod.status = input.status;
+        if (typeof input.featured === "boolean") prod.featured = input.featured;
+        if (input.frontImage) prod.frontImage = input.frontImage;
+        if (input.backImage) prod.backImage = input.backImage;
+
+        if (input.syncVariantsPrice && priceDelta !== 0) {
+          for (const v of store.variants) {
+            if (v.productId === prod.id) {
+              v.priceCents = Math.max(500, v.priceCents + priceDelta);
+            }
+          }
+        }
+
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "product.updated",
+          entityType: "product",
+          entityId: prod.id,
+          details: `Modification de "${prod.title}" (${(prod.basePriceCents / 100).toFixed(2)} €, ${prod.grammageGsm} g/m², ${prod.status})`,
+        });
+        writeStore(store);
+        return NextResponse.json({ product: prod });
+      }
+
+      case "delete_product": {
+        const idx = store.products.findIndex((p) => p.id === input.productId);
+        if (idx === -1) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+        const [removed] = store.products.splice(idx, 1);
+        store.variants = store.variants.filter((v) => v.productId !== removed.id);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "product.deleted",
+          entityType: "product",
+          entityId: removed.id,
+          details: `Suppression du produit "${removed.title}" et de ses variantes`,
+        });
+        writeStore(store);
+        return NextResponse.json({ deleted: true });
+      }
+
+      case "update_variant_stock": {
+        const variant = store.variants.find((v) => v.id === input.variantId);
+        if (!variant) return NextResponse.json({ error: "Variante introuvable" }, { status: 404 });
+        variant.stock = input.stock;
+        variant.status = input.stock === 0 ? "out_of_stock" : "active";
+        if (typeof input.priceCents === "number") {
+          variant.priceCents = input.priceCents;
+        }
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "variant.updated",
+          entityType: "variant",
+          entityId: variant.sku,
+          details: `Stock mis à jour : ${variant.stock} unités (${(variant.priceCents / 100).toFixed(2)} €)`,
+        });
+        writeStore(store);
+        return NextResponse.json({ variant });
+      }
+
+      case "upsert_color": {
+        let color: StoreColor | undefined;
+        if (input.id) {
+          color = store.colors.find((c) => c.id === input.id);
+        }
+        if (color) {
+          color.commercialName = input.commercialName;
+          color.commercialNameEn = input.commercialNameEn;
+          color.hexCode = input.hexCode.toUpperCase();
+          color.internalRef = input.internalRef.toUpperCase();
+          color.status = input.status as ColorStatus;
+          color.updatedAt = now;
+        } else {
+          color = {
+            id: `col-${Date.now()}`,
+            commercialName: input.commercialName,
+            commercialNameEn: input.commercialNameEn,
+            hexCode: input.hexCode.toUpperCase(),
+            internalRef: input.internalRef.toUpperCase(),
+            status: input.status as ColorStatus,
+            author: actor.email,
+            updatedAt: now,
+          };
+          store.colors.push(color);
+        }
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: `color.${input.status}`,
+          entityType: "color",
+          entityId: color.internalRef,
+          details: `Couleur "${color.commercialName}" (${color.hexCode}) -> ${color.status}`,
+        });
+        writeStore(store);
+        return NextResponse.json({ color });
+      }
+
+      case "update_order": {
+        const order = store.orders.find((o) => o.id === input.orderId);
+        if (!order) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
+        const prev = order.status;
+        order.status = input.status as OrderStatus;
+        if (typeof input.internalNotes === "string") {
+          order.internalNotes = input.internalNotes;
+        }
+        // Update timeline progress
+        const stepOrder: OrderStatus[] = ["payee", "en_preparation", "expediee", "livree"];
+        const targetIdx = stepOrder.indexOf(order.status);
+        if (targetIdx >= 0) {
+          order.timeline = order.timeline.map((step) => {
+            const idx = stepOrder.indexOf(step.status);
+            if (idx >= 0 && idx <= targetIdx) {
+              return { ...step, completed: true, date: step.date || now };
+            }
+            return step;
+          });
+        }
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "order.status_updated",
+          entityType: "order",
+          entityId: order.reference,
+          details: `Statut modifié : ${prev} -> ${order.status}`,
+        });
+        writeStore(store);
+        return NextResponse.json({ order });
+      }
+
+      case "reply_ticket": {
+        const ticket = store.tickets.find((t) => t.id === input.ticketId);
+        if (!ticket) return NextResponse.json({ error: "Ticket introuvable" }, { status: 404 });
+        ticket.status = input.status as TicketStatus;
+        ticket.updatedAt = now;
+        if (input.replyBody?.trim()) {
+          ticket.messages.push({
+            id: `msg-${Date.now()}`,
+            senderRole: "admin",
+            senderName: `Équipe SAV (${actor.email})`,
+            body: input.replyBody.trim(),
+            createdAt: now,
+          });
+        }
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "ticket.updated",
+          entityType: "ticket",
+          entityId: ticket.ticketNumber,
+          details: `Statut -> ${ticket.status}${input.replyBody?.trim() ? " + réponse envoyée" : ""}`,
+        });
+        writeStore(store);
+        return NextResponse.json({ ticket });
+      }
+
+      case "create_post": {
+        const slug =
+          input.titleFr
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "") +
+          "-" +
+          Math.floor(10 + Math.random() * 89);
+
+        const post: BlogPost = {
+          id: `post-${Date.now()}`,
+          slug,
+          category: input.category,
+          published: input.published,
+          coverAccent: "#C86D3B",
+          readingTimeMin: Math.max(2, Math.round(input.contentFr.length / 450)),
+          createdAt: now,
+          fr: {
+            title: input.titleFr,
+            excerpt: input.excerptFr,
+            content: input.contentFr.split("\n").filter((p) => p.trim().length > 0),
+          },
+          en: {
+            title: input.titleEn,
+            excerpt: input.excerptEn,
+            content: input.contentEn.split("\n").filter((p) => p.trim().length > 0),
+          },
+        };
+        store.posts.unshift(post);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "post.created",
+          entityType: "post",
+          entityId: post.slug,
+          details: `Article blog créé (${post.published ? "publié" : "brouillon"})`,
+        });
+        writeStore(store);
+        return NextResponse.json({ post });
+      }
+
+      case "queue_social": {
+        const isGroup = input.platform === "facebook_group";
+        const item: SocialQueueItem = {
+          id: `soc-${Date.now()}`,
+          platform: input.platform,
+          productSlug: input.productSlug,
+          caption: input.caption,
+          status: isGroup ? "manual_fallback" : "simulated_sent",
+          note: isGroup
+            ? "Restriction API groupes : partage manuel / copier le lien activé en repli."
+            : "Envoi simulé (mode démo). Connectez les clés API officielles dans .env pour publier en production.",
+          createdAt: now,
+        };
+        store.socialQueue.unshift(item);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "social.queued",
+          entityType: "social",
+          entityId: item.id,
+          details: `Publication ${item.platform} (${item.status}) pour ${item.productSlug}`,
+        });
+        writeStore(store);
+        return NextResponse.json({ socialItem: item });
+      }
+
+      case "update_settings": {
+        store.settings = {
+          storeName: input.storeName.trim(),
+          announcementFr: input.announcementFr.trim(),
+          announcementEn: input.announcementEn.trim(),
+          heroBadgeFr: input.heroBadgeFr.trim(),
+          heroTitleFr: input.heroTitleFr.trim(),
+          heroSubtitleFr: input.heroSubtitleFr.trim(),
+          freeShippingThresholdCents: input.freeShippingThresholdCents,
+          standardShippingCents: input.standardShippingCents,
+          flocageFeeCents: input.flocageFeeCents,
+          badgeFeeCents: input.badgeFeeCents,
+          musicEnabled: input.musicEnabled,
+          retargetingEnabled: input.retargetingEnabled,
+          retargetingPromoCode: input.retargetingPromoCode.trim().toUpperCase(),
+          supportEmail: input.supportEmail.trim(),
+          bankIban: input.bankIban.trim(),
+          bankBic: input.bankBic.trim(),
+          promoCodes: input.promoCodes.map((p) => ({
+            code: p.code.trim().toUpperCase(),
+            discountPercent: p.discountPercent,
+            active: p.active,
+          })),
+        };
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "settings.updated",
+          entityType: "settings",
+          entityId: "store-settings",
+          details: `Mise à jour des paramètres boutique (livraison offerte ≥ ${(
+            store.settings.freeShippingThresholdCents / 100
+          ).toFixed(0)} €, ${store.settings.promoCodes.length} code(s) promo)`,
+        });
+        writeStore(store);
+        return NextResponse.json({ settings: store.settings });
+      }
+    }
+  } catch (err) {
+    console.error("[POST /api/admin]", err);
+    return NextResponse.json({ error: "Erreur serveur back-office." }, { status: 500 });
+  }
+}

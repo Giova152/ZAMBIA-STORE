@@ -1,0 +1,383 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  HelpCircle,
+  MessageSquare,
+  Paperclip,
+  Search,
+  Send,
+} from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { formatDate, getTicketStatusLabel } from "@/lib/format";
+import { SupportTicket, TicketAttachment } from "@/types/store";
+
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const MAX_BYTES = 2 * 1024 * 1024;
+
+export default function SavPage() {
+  const { locale, currentUser } = useStore();
+
+  const [requesterName, setRequesterName] = useState(currentUser?.fullName || "");
+  const [requesterEmail, setRequesterEmail] = useState(currentUser?.email || "");
+  const [orderReference, setOrderReference] = useState("");
+  const [reason, setReason] = useState<SupportTicket["reason"]>("taille_echange");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [attachments, setAttachments] = useState<TicketAttachment[]>([]);
+  const [fileError, setFileError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [createdTicket, setCreatedTicket] = useState<SupportTicket | null>(null);
+
+  // Ticket lookup
+  const [lookupInput, setLookupInput] = useState("SAV-2026-019");
+  const [foundTicket, setFoundTicket] = useState<SupportTicket | null>(null);
+  const [lookupError, setLookupError] = useState("");
+
+  const needsOrderRef = ["taille_echange", "livraison", "qualite_produit"].includes(reason);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFileError("");
+    const files = Array.from(e.target.files || []).slice(0, 3);
+    const valid: TicketAttachment[] = [];
+    for (const f of files) {
+      if (!ALLOWED_MIME.includes(f.type)) {
+        setFileError("Format non autorisé. Formats acceptés : JPG, PNG, WEBP, PDF.");
+        return;
+      }
+      if (f.size > MAX_BYTES) {
+        setFileError(`Le fichier "${f.name}" dépasse la limite de 2 Mo.`);
+        return;
+      }
+      valid.push({ name: f.name, sizeBytes: f.size, mimeType: f.type });
+    }
+    setAttachments(valid);
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: currentUser?.id,
+          requesterName: requesterName.trim(),
+          requesterEmail: requesterEmail.trim(),
+          orderReference: orderReference.trim() || undefined,
+          reason,
+          subject: subject.trim(),
+          message: message.trim(),
+          attachments: attachments.length > 0 ? attachments : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error || "Erreur lors de l'envoi.");
+      } else {
+        setCreatedTicket(data.ticket);
+        setFoundTicket(data.ticket);
+        setSubject("");
+        setMessage("");
+        setAttachments([]);
+      }
+    } catch {
+      setFormError("Erreur réseau.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLookupError("");
+    const q = lookupInput.trim();
+    if (!q) return;
+    const isEmail = q.includes("@");
+    const url = isEmail
+      ? `/api/tickets?email=${encodeURIComponent(q)}`
+      : `/api/tickets?ticketNumber=${encodeURIComponent(q)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) {
+      setFoundTicket(null);
+      setLookupError(data.error || "Ticket introuvable.");
+    } else if (data.ticket) {
+      setFoundTicket(data.ticket);
+    } else if (data.tickets?.length > 0) {
+      setFoundTicket(data.tickets[0]);
+    } else {
+      setFoundTicket(null);
+      setLookupError("Aucun ticket associé à cet e-mail.");
+    }
+  };
+
+  const faqs = [
+    {
+      q: locale === "fr" ? "Comment choisir ma taille Oversize ?" : "How do I choose my Oversize size?",
+      a:
+        locale === "fr"
+          ? "Nos coupes Oversize sont déjà patronnées avec épaules tombantes. Prenez votre taille habituelle pour un tombé structuré, ou une taille en dessous pour un rendu plus ajusté."
+          : "Our Oversize tees are patterned with dropped shoulders. Take your regular size for a structured drape, or size down once for a closer fit.",
+    },
+    {
+      q: locale === "fr" ? "Quels moyens de paiement acceptez-vous ?" : "Which payment methods do you accept?",
+      a:
+        locale === "fr"
+          ? "Nous acceptons les cartes Visa et Mastercard, Mobile Money (Orange, MTN, Airtel, Wave) ainsi que le virement bancaire. Toutes les transactions sont chiffrées SSL et aucune donnée de carte n'est stockée."
+          : "We accept Visa, Mastercard, Mobile Money (Orange, MTN, Airtel, Wave), and bank transfer. All payments are SSL encrypted and no card data is ever stored.",
+    },
+    {
+      q: locale === "fr" ? "Quels sont les délais de retour et d'échange ?" : "What is the return & exchange window?",
+      a:
+        locale === "fr"
+          ? "Les articles non personnalisés peuvent être échangés sous 14 jours. Les pièces personnalisées sur mesure font l'objet d'un contrôle qualité avant expédition."
+          : "Non-customized items can be exchanged within 14 days. Custom-printed pieces undergo quality inspection prior to dispatch.",
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-6">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-obsidian-900 sm:text-4xl">
+            {locale === "fr" ? "SAV, Contact & FAQ" : "Support, Contact & FAQ"}
+          </h1>
+          <p className="mt-1.5 text-sm text-obsidian-700/75">
+            {locale === "fr"
+              ? "Ouvrez un ticket SAV, suivez l'historique de vos échanges ou consultez le suivi d'une commande."
+              : "Open a support ticket, view conversation history, or track an existing order."}
+          </p>
+        </div>
+        <Link href="/suivi" className="btn-secondary text-xs">
+          {locale === "fr" ? "Suivre une commande →" : "Track an order →"}
+        </Link>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
+        {/* New SAV Ticket Form */}
+        <section className="card-surface p-6 lg:col-span-7">
+          <h2 className="font-display text-xl font-bold text-obsidian-900">
+            {locale === "fr" ? "Ouvrir une demande SAV" : "Open a Support Ticket"}
+          </h2>
+
+          {createdTicket && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emeraldBrand-700/30 bg-emeraldBrand-100 p-4 text-xs text-emeraldBrand-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-bold">
+                  Ticket {createdTicket.ticketNumber} créé avec succès !
+                </p>
+                <p className="mt-0.5">
+                  Votre demande est visible immédiatement dans le back-office SAV et ci-contre.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {formError && (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {formError}
+            </div>
+          )}
+
+          <form onSubmit={handleCreateTicket} className="mt-5 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold text-obsidian-800">
+                  {locale === "fr" ? "Votre nom *" : "Your name *"}
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={requesterName}
+                  onChange={(e) => setRequesterName(e.target.value)}
+                  className="input-field mt-1"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-obsidian-800">E-mail *</label>
+                <input
+                  required
+                  type="email"
+                  value={requesterEmail}
+                  onChange={(e) => setRequesterEmail(e.target.value)}
+                  className="input-field mt-1"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold text-obsidian-800">
+                  {locale === "fr" ? "Motif *" : "Reason *"}
+                </label>
+                <select
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value as SupportTicket["reason"])}
+                  className="input-field mt-1"
+                >
+                  <option value="taille_echange">Échange / Taille (réf. requise)</option>
+                  <option value="livraison">Livraison / Colis (réf. requise)</option>
+                  <option value="qualite_produit">Qualité produit (réf. requise)</option>
+                  <option value="personnalisation">Question personnalisation (réf. facultative)</option>
+                  <option value="autre">Autre demande (réf. facultative)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-obsidian-800">
+                  {locale === "fr" ? "Référence commande" : "Order reference"}{" "}
+                  {needsOrderRef ? "*" : "(optionnel)"}
+                </label>
+                <input
+                  required={needsOrderRef}
+                  type="text"
+                  value={orderReference}
+                  onChange={(e) => setOrderReference(e.target.value)}
+                  placeholder="ZMB-2026-1042"
+                  className="input-field mt-1"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-obsidian-800">
+                {locale === "fr" ? "Sujet *" : "Subject *"}
+              </label>
+              <input
+                required
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Ex : Demande d'échange de taille M vers L"
+                className="input-field mt-1"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-obsidian-800">
+                {locale === "fr" ? "Description détaillée *" : "Detailed description *"}
+              </label>
+              <textarea
+                required
+                rows={4}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Décrivez votre demande..."
+                className="input-field mt-1"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-obsidian-800">
+                <Paperclip className="h-3.5 w-3.5 text-copper-600" />
+                {locale === "fr"
+                  ? "Pièces jointes (max 3 fichiers • JPG, PNG, WEBP, PDF • 2 Mo max)"
+                  : "Attachments (max 3 files • JPG, PNG, WEBP, PDF • 2 MB max)"}
+              </label>
+              <input
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                onChange={handleFileChange}
+                className="mt-1.5 block w-full text-xs text-obsidian-700 file:mr-3 file:rounded-full file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-obsidian-900 hover:file:bg-sand-200"
+              />
+              {fileError && <p className="mt-1 text-xs text-red-600">{fileError}</p>}
+              {attachments.length > 0 && (
+                <p className="mt-1 text-xs text-emeraldBrand-700">
+                  {attachments.map((a) => a.name).join(", ")}
+                </p>
+              )}
+            </div>
+
+            <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto">
+              <Send className="h-4 w-4" />
+              {submitting ? "..." : locale === "fr" ? "Envoyer la demande SAV" : "Submit ticket"}
+            </button>
+          </form>
+        </section>
+
+        {/* Right: Ticket lookup + FAQ */}
+        <div className="space-y-6 lg:col-span-5">
+          <section className="card-surface p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-obsidian-900">
+              <MessageSquare className="h-4 w-4 text-copper-600" />
+              {locale === "fr" ? "Suivre un ticket SAV" : "Track a Support Ticket"}
+            </h2>
+            <form onSubmit={handleLookup} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="SAV-2026-019 ou e-mail"
+                className="input-field text-xs"
+              />
+              <button type="submit" className="btn-secondary px-4 py-2 text-xs">
+                <Search className="h-3.5 w-3.5" />
+              </button>
+            </form>
+            {lookupError && <p className="mt-2 text-xs text-red-600">{lookupError}</p>}
+
+            {foundTicket && (
+              <div className="mt-4 rounded-xl border border-sand-200 bg-sand-50 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-obsidian-900">
+                    {foundTicket.ticketNumber}
+                  </span>
+                  <span className="rounded-full bg-copper-100 px-2.5 py-0.5 text-[11px] font-semibold text-copper-700">
+                    {getTicketStatusLabel(foundTicket.status, locale)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-obsidian-900">
+                  {foundTicket.subject}
+                </p>
+                <div className="mt-3 space-y-2.5">
+                  {foundTicket.messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl p-3 text-xs ${
+                        m.senderRole === "admin"
+                          ? "bg-emeraldBrand-100/70 text-emeraldBrand-800"
+                          : "bg-white text-obsidian-800"
+                      }`}
+                    >
+                      <p className="font-semibold">
+                        {m.senderName} •{" "}
+                        <span className="font-normal opacity-70">
+                          {formatDate(m.createdAt, locale)}
+                        </span>
+                      </p>
+                      <p className="mt-1 leading-relaxed">{m.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="card-surface p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-obsidian-900">
+              <HelpCircle className="h-4 w-4 text-copper-600" />
+              FAQ
+            </h2>
+            <div className="mt-4 divide-y divide-sand-200">
+              {faqs.map((f, i) => (
+                <details key={i} className="py-3" open={i === 0}>
+                  <summary className="cursor-pointer text-sm font-semibold text-obsidian-900">
+                    {f.q}
+                  </summary>
+                  <p className="mt-1.5 text-xs leading-relaxed text-obsidian-700/80">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

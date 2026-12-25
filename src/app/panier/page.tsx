@@ -1,0 +1,231 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2 } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { getDict } from "@/lib/i18n";
+import {
+  calculateDiscountCents,
+  calculateShippingCents,
+  formatPrice,
+  getStyleLabel,
+} from "@/lib/format";
+import { getProductMedia } from "@/lib/product-images";
+
+export default function CartPage() {
+  const { locale, cart, cartSubtotalCents, updateCartQuantity, removeFromCart, products } =
+    useStore();
+  const t = getDict(locale);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState("");
+  const [promoError, setPromoError] = useState("");
+
+  const discountCents = calculateDiscountCents(cartSubtotalCents, appliedPromo);
+  const shippingCents = calculateShippingCents(cartSubtotalCents - discountCents);
+  const totalCents = Math.max(0, cartSubtotalCents - discountCents + shippingCents);
+
+  const handleApplyPromo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    if (calculateDiscountCents(10000, code) > 0) {
+      setAppliedPromo(code);
+      setPromoError("");
+    } else {
+      setPromoError(
+        locale === "fr"
+          ? "Code invalide. Essayez ZAMBIA10 (-10%) ou ATELIER15 (-15%)."
+          : "Invalid code. Try ZAMBIA10 (-10%) or ATELIER15 (-15%)."
+      );
+    }
+  };
+
+  if (cart.length === 0) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <div className="card-surface p-10">
+          <ShoppingBag className="mx-auto h-12 w-12 text-zinc-300" />
+          <h1 className="mt-4 font-display text-2xl font-bold uppercase text-zinc-950">
+            {t.cart.empty}
+          </h1>
+          <p className="mt-2 text-sm text-zinc-600">
+            {locale === "fr"
+              ? "Configurez un tee-shirt classique, oversize ou polo pour commencer."
+              : "Configure a classic, oversize, or polo garment to get started."}
+          </p>
+          <Link href="/catalogue" className="btn-primary mt-6">
+            {t.cart.continueShopping}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <h1 className="font-display text-3xl font-bold uppercase tracking-tight text-zinc-950">
+        {t.cart.title}
+      </h1>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          {cart.map((item) => {
+            const prod = products.find((p) => p.id === item.productId);
+            const media = getProductMedia(
+              prod || { id: item.productId, category: "classique", title: item.productTitle },
+              item.colorId
+            );
+            return (
+              <div
+                key={item.id}
+                className="card-surface flex flex-col gap-4 p-4 sm:flex-row sm:items-center"
+              >
+                <Link
+                  href={`/produit/${item.productSlug}`}
+                  className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-[#F4F4F5]"
+                >
+                  <img
+                    src={media.front}
+                    alt={item.productTitle}
+                    className="h-full w-full object-cover"
+                  />
+                </Link>
+
+                <div className="flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <Link
+                        href={`/produit/${item.productSlug}`}
+                        className="font-display text-base font-bold text-zinc-950 hover:text-copper-600"
+                      >
+                        {item.productTitle}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-zinc-600">
+                        {getStyleLabel(item.style, locale)} • {item.material} •{" "}
+                        {locale === "fr" ? "Taille" : "Size"} <strong>{item.size}</strong>
+                      </p>
+                    </div>
+                    <p className="text-sm font-extrabold text-zinc-950">
+                      {formatPrice(item.unitPriceCents * item.quantity, locale)}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/15"
+                        style={{ backgroundColor: item.colorHex }}
+                      />
+                      {item.colorName}
+                    </span>
+                    <span className="text-zinc-400">SKU: {item.sku}</span>
+                    {item.customPrintText && (
+                      <span className="rounded bg-copper-100 px-2 py-0.5 font-bold text-copper-700">
+                        Flocage : « {item.customPrintText} »
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between">
+                    <div className="inline-flex items-center rounded-xl border border-zinc-200 bg-white">
+                      <button
+                        type="button"
+                        onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
+                        className="p-2 text-zinc-900 hover:text-copper-600"
+                        aria-label="Diminuer"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
+                        className="p-2 text-zinc-900 hover:text-copper-600"
+                        aria-label="Augmenter"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.id)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t.cart.remove}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <aside className="lg:col-span-4">
+          <div className="card-surface p-6">
+            <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
+              {locale === "fr" ? "Récapitulatif" : "Order Summary"}
+            </h2>
+
+            <form onSubmit={handleApplyPromo} className="mt-4 flex gap-2">
+              <div className="relative flex-1">
+                <Tag className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-zinc-400" />
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  placeholder={t.cart.promoPlaceholder}
+                  className="input-field pl-8 text-xs"
+                />
+              </div>
+              <button type="submit" className="btn-secondary px-4 py-2 text-xs">
+                {t.cart.apply}
+              </button>
+            </form>
+            {promoError && <p className="mt-1.5 text-xs text-red-600">{promoError}</p>}
+            {appliedPromo && (
+              <p className="mt-1.5 text-xs font-bold text-emeraldBrand-700">
+                ✓ Code {appliedPromo} appliqué
+              </p>
+            )}
+
+            <dl className="mt-5 space-y-2.5 border-t border-zinc-200 pt-4 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-zinc-600">{t.cart.subtotal}</dt>
+                <dd className="font-semibold">{formatPrice(cartSubtotalCents, locale)}</dd>
+              </div>
+              {discountCents > 0 && (
+                <div className="flex justify-between text-emeraldBrand-700">
+                  <dt>{t.cart.discount}</dt>
+                  <dd className="font-semibold">-{formatPrice(discountCents, locale)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <dt className="text-zinc-600">{t.cart.shipping}</dt>
+                <dd className="font-semibold">
+                  {shippingCents === 0 ? t.cart.free : formatPrice(shippingCents, locale)}
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-extrabold text-zinc-950">
+                <dt>{t.cart.total}</dt>
+                <dd>{formatPrice(totalCents, locale)}</dd>
+              </div>
+            </dl>
+
+            <Link
+              href={
+                appliedPromo ? `/commande?promo=${encodeURIComponent(appliedPromo)}` : "/commande"
+              }
+              className="btn-primary mt-6 w-full py-3.5 uppercase tracking-wider"
+            >
+              {t.cart.checkout}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

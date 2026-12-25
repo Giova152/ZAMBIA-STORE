@@ -1,0 +1,136 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  appendAuditLog,
+  generateTicketNumber,
+  readStore,
+  writeStore,
+} from "@/lib/store-server";
+import { SupportTicket } from "@/types/store";
+
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 Mo max par pièce jointe
+
+const CreateTicketSchema = z.object({
+  orderReference: z.string().max(40).optional(),
+  userId: z.string().optional(),
+  requesterName: z.string().min(2).max(100),
+  requesterEmail: z.string().email(),
+  reason: z.enum([
+    "taille_echange",
+    "livraison",
+    "qualite_produit",
+    "personnalisation",
+    "autre",
+  ]),
+  subject: z.string().min(4).max(160),
+  message: z.string().min(10).max(2000),
+  attachments: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(140),
+        sizeBytes: z.number().int().min(1).max(MAX_FILE_BYTES),
+        mimeType: z.enum(ALLOWED_MIME as [string, ...string[]]),
+      })
+    )
+    .max(3)
+    .optional(),
+  websiteHoneypot: z.string().max(0).optional(),
+});
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const email = searchParams.get("email")?.trim().toLowerCase();
+  const ticketNumber = searchParams.get("ticketNumber")?.trim().toUpperCase();
+
+  const store = readStore();
+  if (ticketNumber) {
+    const ticket = store.tickets.find(
+      (t) => t.ticketNumber.toUpperCase() === ticketNumber
+    );
+    if (!ticket) {
+      return NextResponse.json({ error: "Ticket introuvable." }, { status: 404 });
+    }
+    return NextResponse.json({ ticket });
+  }
+
+  if (email) {
+    const tickets = store.tickets.filter(
+      (t) => t.requesterEmail.toLowerCase() === email
+    );
+    return NextResponse.json({ tickets });
+  }
+
+  return NextResponse.json(
+    { error: "Veuillez indiquer un e-mail ou un numéro de ticket." },
+    { status: 400 }
+  );
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const parsed = CreateTicketSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Formulaire SAV invalide.", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const input = parsed.data;
+    // Référence commande obligatoire pour échange / livraison / qualité
+    if (
+      ["taille_echange", "livraison", "qualite_produit"].includes(input.reason) &&
+      !input.orderReference?.trim()
+    ) {
+      return NextResponse.json(
+        { error: "La référence de commande est obligatoire pour ce motif." },
+        { status: 400 }
+      );
+    }
+
+    const store = readStore();
+    const now = new Date().toISOString();
+    const ticketNumber = generateTicketNumber(store.tickets.length);
+
+    const ticket: SupportTicket = {
+      id: `tkt-${Date.now()}`,
+      ticketNumber,
+      orderReference: input.orderReference?.trim().toUpperCase() || undefined,
+      userId: input.userId,
+      requesterName: input.requesterName,
+      requesterEmail: input.requesterEmail,
+      reason: input.reason,
+      subject: input.subject,
+      status: "nouveau",
+      messages: [
+        {
+          id: `msg-${Date.now()}`,
+          senderRole: "client",
+          senderName: input.requesterName,
+          body: input.message,
+          attachments: input.attachments,
+          createdAt: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.tickets.unshift(ticket);
+    appendAuditLog(store, {
+      actorEmail: input.requesterEmail,
+      action: "ticket.created",
+      entityType: "ticket",
+      entityId: ticket.ticketNumber,
+      details: `Nouveau ticket SAV (${input.reason}) : ${input.subject}`,
+    });
+    writeStore(store);
+
+    return NextResponse.json({ ticket }, { status: 201 });
+  } catch (err) {
+    console.error("[POST /api/tickets]", err);
+    return NextResponse.json({ error: "Erreur serveur SAV." }, { status: 500 });
+  }
+}

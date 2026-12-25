@@ -1,0 +1,68 @@
+import crypto from "crypto";
+import { NextRequest } from "next/server";
+
+export const ADMIN_COOKIE_NAME = "zmb_admin_session";
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 heures
+
+export interface AdminSessionPayload {
+  id: string;
+  email: string;
+  fullName: string;
+  role: "admin" | "content_manager";
+  exp: number;
+}
+
+function getSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    "zambia-store-local-dev-secret-change-in-production-2026"
+  );
+}
+
+function sign(data: string): string {
+  return crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(data)
+    .digest("base64url");
+}
+
+export function createAdminSessionToken(
+  user: Omit<AdminSessionPayload, "exp">
+): string {
+  const payload: AdminSessionPayload = {
+    ...user,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const signature = sign(encoded);
+  return `${encoded}.${signature}`;
+}
+
+export function verifyAdminSessionToken(token?: string | null): AdminSessionPayload | null {
+  if (!token || !token.includes(".")) return null;
+  const [encoded, signature] = token.split(".");
+  if (!encoded || !signature) return null;
+
+  const expected = sign(encoded);
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf-8")
+    ) as AdminSessionPayload;
+    if (!payload.exp || payload.exp < Date.now()) return null;
+    if (payload.role !== "admin" && payload.role !== "content_manager") return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function getAdminSessionFromRequest(req: NextRequest): AdminSessionPayload | null {
+  const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+  return verifyAdminSessionToken(token);
+}

@@ -1,0 +1,149 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { Heart, Star } from "lucide-react";
+import { Product } from "@/types/store";
+import { useStore } from "@/context/StoreContext";
+import { formatPrice } from "@/lib/format";
+import { getProductMedia } from "@/lib/product-images";
+
+interface ProductCardProps {
+  product: Product;
+}
+
+export function ProductCard({ product }: ProductCardProps) {
+  const { locale, variants, colors, favorites, toggleFavorite } = useStore();
+  const productVariants = useMemo(
+    () => variants.filter((v) => v.productId === product.id),
+    [variants, product.id]
+  );
+
+  const availableColors = useMemo(() => {
+    const ids = new Set(productVariants.map((v) => v.colorId));
+    return colors.filter((c) => ids.has(c.id));
+  }, [productVariants, colors]);
+
+  const [selectedColorId, setSelectedColorId] = useState<string>("");
+
+  const activeColor =
+    availableColors.find((c) => c.id === selectedColorId) || availableColors[0];
+  const media = getProductMedia(product, selectedColorId || undefined);
+
+  const minPrice = useMemo(() => {
+    if (productVariants.length === 0) return product.basePriceCents;
+    return Math.min(...productVariants.map((v) => v.priceCents));
+  }, [productVariants, product.basePriceCents]);
+
+  const totalStock = useMemo(
+    () => productVariants.reduce((sum, v) => sum + v.stock, 0),
+    [productVariants]
+  );
+
+  const isFav = favorites.includes(product.id);
+  const title = locale === "fr" ? product.title : product.titleEn;
+
+  return (
+    <article className="group flex flex-col">
+      {/* Studio Image Container with Realistic Depth */}
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F4F5] shadow-[0_14px_32px_-14px_rgba(15,15,18,0.22)] ring-1 ring-black/5">
+        <Link href={`/produit/${product.slug}`} className="block h-full w-full">
+          <img
+            src={media.front}
+            alt={title}
+            className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
+          />
+        </Link>
+
+        {/* Top Left Badges */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          {product.isNew && (
+            <span className="rounded-md bg-zinc-950 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              {locale === "fr" ? "Édition 2026" : "2026 Edition"}
+            </span>
+          )}
+          <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold text-zinc-900 shadow-xs">
+            {product.grammageGsm} g/m²
+          </span>
+        </div>
+
+        {/* Favorite Button */}
+        <button
+          type="button"
+          onClick={() => toggleFavorite(product.id)}
+          aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
+          className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition ${
+            isFav
+              ? "bg-copper-600 text-white"
+              : "bg-white/90 text-zinc-900 hover:bg-zinc-950 hover:text-white"
+          }`}
+        >
+          <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
+        </button>
+
+        {/* Quick Configure Hover Pill */}
+        <Link
+          href={`/produit/${product.slug}`}
+          className="absolute bottom-3 left-3 right-3 translate-y-2 rounded-xl bg-zinc-950/90 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white opacity-0 backdrop-blur-sm transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"
+        >
+          {locale === "fr" ? "Personnaliser & Choisir taille" : "Customize & Select Size"}
+        </Link>
+      </div>
+
+      {/* Info Below Image (Clean Vestiaire Style) */}
+      <div className="mt-3 flex flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <span className="font-semibold uppercase tracking-wider">{product.category}</span>
+          <span className="inline-flex items-center gap-0.5 font-semibold text-zinc-800">
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+            4.9
+          </span>
+        </div>
+
+        <Link href={`/produit/${product.slug}`} className="mt-1">
+          <h3 className="font-display text-sm font-bold text-zinc-950 transition group-hover:text-copper-600 sm:text-base">
+            {title}
+          </h3>
+        </Link>
+
+        <div className="mt-1.5 flex items-center justify-between">
+          <span className="text-sm font-extrabold text-zinc-950">
+            {formatPrice(minPrice, locale)}
+          </span>
+          <span
+            className={`text-[11px] font-semibold ${
+              totalStock > 0 ? "text-emeraldBrand-700" : "text-red-600"
+            }`}
+          >
+            {totalStock > 0
+              ? locale === "fr"
+                ? "● En stock"
+                : "● In stock"
+              : locale === "fr"
+              ? "● Rupture"
+              : "● Sold out"}
+          </span>
+        </div>
+
+        {/* Swatches */}
+        <div className="mt-2.5 flex items-center gap-1.5">
+          {availableColors.slice(0, 5).map((col) => (
+            <button
+              key={col.id}
+              type="button"
+              onClick={() => setSelectedColorId(col.id)}
+              title={locale === "fr" ? col.commercialName : col.commercialNameEn}
+              aria-label={col.commercialName}
+              className={`h-4 w-4 rounded-full border transition ${
+                activeColor?.id === col.id
+                  ? "scale-110 ring-2 ring-zinc-950 ring-offset-1"
+                  : "border-black/20 hover:scale-110"
+              }`}
+              style={{ backgroundColor: col.hexCode }}
+            />
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
