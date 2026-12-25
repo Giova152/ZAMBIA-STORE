@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, ExternalLink } from "lucide-react";
+import { Search, ExternalLink, Download } from "lucide-react";
 import { formatPrice, formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
@@ -110,6 +110,53 @@ export function AdminOrders() {
     }
   };
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      toast.error("Aucune commande à exporter.");
+      return;
+    }
+    const headers = [
+      "Reference",
+      "Date",
+      "Client",
+      "Email",
+      "Articles",
+      "Total (EUR)",
+      "Paiement",
+      "Ref Paiement",
+      "Statut",
+    ];
+    const escapeCell = (v: string | number) =>
+      `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+    const rows = filtered.map((o) =>
+      [
+        o.reference,
+        formatDate(o.createdAt, "fr"),
+        o.customerName,
+        o.customerEmail,
+        o.itemsCount,
+        (o.totalCents / 100).toFixed(2).replace(".", ","),
+        o.paymentMethod,
+        o.paymentRef || "",
+        STATUS_OPTIONS.find((s) => s.id === o.status)?.label || o.status,
+      ]
+        .map(escapeCell)
+        .join(";")
+    );
+
+    const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `Commandes-ZAMBIA-STORE-${today}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`${filtered.length} commande(s) exportée(s) en CSV.`);
+  };
+
   if (loading) {
     return (
       <div className="font-admin flex flex-col items-center justify-center py-20 text-center">
@@ -142,7 +189,7 @@ export function AdminOrders() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="input-field"
+          className="input-field lg:w-48"
         >
           <option value="all">Tous les statuts</option>
           {STATUS_OPTIONS.map((s) => (
@@ -151,6 +198,14 @@ export function AdminOrders() {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 text-xs font-bold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-50"
+        >
+          <Download className="h-3.5 w-3.5" />
+          Exporter CSV
+        </button>
       </div>
 
       <div className="overflow-x-auto">

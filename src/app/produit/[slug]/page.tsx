@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Ruler,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -28,6 +29,7 @@ import { getProductMedia } from "@/lib/product-images";
 import { GarmentSize, GarmentStyle } from "@/types/store";
 import { VideoDemoPreview } from "@/components/VideoDemoModal";
 import { ProductReviewsSection } from "@/components/ProductReviewsSection";
+import { WhatsAppIcon } from "@/components/SocialIcons";
 
 const Garment3DViewer = dynamic(
   () => import("@/components/Garment3DViewer").then((m) => m.Garment3DViewer),
@@ -84,6 +86,7 @@ export default function ProductDetailPage() {
 
   const [activeSlide, setActiveSlide] = useState<"front" | "back" | "3d" | "video">("front");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<{ average: number; count: number }>({
     average: 0,
     count: 0,
@@ -723,6 +726,64 @@ export default function ProductDetailPage() {
                   </>
                 )}
               </button>
+            </div>
+
+            {/* Quick Share + WhatsApp Atelier Inquiry */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+                  try {
+                    if (typeof navigator !== "undefined" && navigator.share) {
+                      await navigator.share({
+                        title: `${title} — ${settings.storeName}`,
+                        text: subtitle,
+                        url: shareUrl,
+                      });
+                      return;
+                    }
+                  } catch {
+                    // Fallback clipboard
+                  }
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    await navigator.clipboard.writeText(shareUrl).catch(() => {});
+                    setSharedCopied(true);
+                    setTimeout(() => setSharedCopied(false), 2000);
+                  }
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950"
+              >
+                {sharedCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    {locale === "fr" ? "Lien copié" : "Link copied"}
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5" />
+                    {locale === "fr" ? "Partager" : "Share"}
+                  </>
+                )}
+              </button>
+
+              {settings.socialWhatsapp && settings.socialWhatsapp.trim().length > 0 && (
+                <a
+                  href={`${settings.socialWhatsapp.replace(/\?.*$/, "")}?text=${encodeURIComponent(
+                    `${
+                      locale === "fr" ? "Bonjour, je suis intéressé(e) par" : "Hello, I'm interested in"
+                    } ${title} (${selectedSize}, ${activeColor?.commercialName || ""}) : ${
+                      typeof window !== "undefined" ? window.location.href : ""
+                    }`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5" />
+                  {locale === "fr" ? "Question WhatsApp" : "Ask on WhatsApp"}
+                </a>
+              )}
             </div>
 
             {/* Reassurance Block */}
