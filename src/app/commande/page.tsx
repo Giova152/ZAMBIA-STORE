@@ -1,7 +1,8 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { COUNTRIES, getCountryName } from "@/lib/countries";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -71,6 +72,35 @@ function CheckoutContent() {
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || "");
   const [city, setCity] = useState(defaultAddr?.city || "");
   const [country, setCountry] = useState(defaultAddr?.country || "France");
+  const [detectedCountry, setDetectedCountry] = useState<string | null>(null);
+
+  // Détection automatique du pays depuis la région/IP (Vercel / Cloudflare)
+  useEffect(() => {
+    let mounted = true;
+    const detectCountry = async () => {
+      try {
+        const res = await fetch("/api/country", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.code && mounted) {
+            setDetectedCountry(data.code);
+            if (
+              country === (defaultAddr?.country || "France") ||
+              country === "France"
+            ) {
+              setCountry(data.code);
+            }
+          }
+        }
+      } catch {
+        // Détection automatique indisponible : la valeur par défaut est conservée
+      }
+    };
+    detectCountry();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Promo code right inside checkout
   const [promoInput, setPromoInput] = useState(initialPromo);
@@ -361,13 +391,34 @@ function CheckoutContent() {
                 <label className="text-xs font-bold text-zinc-800">
                   {locale === "fr" ? "Pays *" : "Country *"}
                 </label>
-                <input
+                <select
                   required
-                  type="text"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                   className="input-field mt-1"
-                />
+                >
+                  <option value="">
+                    {locale === "fr" ? "Sélectionner un pays" : "Select a country"}
+                  </option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {locale === "fr" ? c.nameFr : c.nameEn} ({c.code})
+                    </option>
+                  ))}
+                </select>
+                {detectedCountry && detectedCountry !== country && (
+                  <p className="mt-1 text-[10px] text-zinc-400">
+                    {locale === "fr"
+                      ? `Détecté automatiquement : ${getCountryName(
+                          detectedCountry,
+                          locale
+                        )}`
+                      : `Detected automatically: ${getCountryName(
+                          detectedCountry,
+                          locale
+                        )}`}
+                  </p>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <label className="text-xs font-bold text-zinc-800">
