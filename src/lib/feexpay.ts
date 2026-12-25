@@ -143,6 +143,60 @@ export function eurCentsToXof(amountCents: number): number {
   return Math.max(100, Math.round(rawXof / 5) * 5);
 }
 
+/**
+ * Traduit les codes d'erreur techniques renvoyés par FeexPay / les opérateurs Mobile Money
+ * en messages clairs et compréhensibles pour le client.
+ */
+export function translateFeexPayReason(rawReason?: string, isFr = true): string {
+  const fallback = isFr
+    ? "Le paiement Mobile Money n'a pas pu aboutir. Vérifiez votre numéro, votre opérateur et votre solde, puis réessayez."
+    : "The Mobile Money payment could not be completed. Please check your number, network, and balance, then try again.";
+
+  if (!rawReason || !rawReason.trim()) return fallback;
+  const code = rawReason.trim().toUpperCase();
+
+  if (code.includes("PAYER_NOT_FOUND") || code.includes("USER_NOT_FOUND") || code.includes("ACCOUNT_NOT_FOUND")) {
+    return isFr
+      ? "Ce numéro n'est pas reconnu sur cet opérateur Mobile Money. Vérifiez le numéro saisi ou changez d'opérateur."
+      : "This phone number is not registered on the selected Mobile Money network. Please check the number or operator.";
+  }
+  if (code.includes("NOT_ENOUGH_FUNDS") || code.includes("INSUFFICIENT") || code.includes("LOW_BALANCE")) {
+    return isFr
+      ? "Solde Mobile Money insuffisant pour régler ce montant."
+      : "Insufficient Mobile Money balance for this amount.";
+  }
+  if (code.includes("REJECTED") || code.includes("CANCELLED") || code.includes("DECLINED") || code.includes("REFUSED")) {
+    return isFr
+      ? "Le paiement a été annulé ou refusé sur votre téléphone."
+      : "The payment was cancelled or declined on your phone.";
+  }
+  if (code.includes("EXPIRED") || code.includes("TIMEOUT") || code.includes("TIMED_OUT")) {
+    return isFr
+      ? "Le délai de validation a expiré. Relancez le paiement et confirmez avec votre code PIN sur votre téléphone."
+      : "The confirmation request expired. Please retry and approve promptly with your PIN.";
+  }
+  if (code.includes("LIMIT") || code.includes("QUOTA")) {
+    return isFr
+      ? "Plafond de transaction Mobile Money atteint. Essayez un autre compte ou le paiement par carte bancaire."
+      : "Mobile Money transaction limit reached. Please try another account or card payment.";
+  }
+  if (code.includes("PIN")) {
+    return isFr
+      ? "Code PIN Mobile Money incorrect. Veuillez réessayer."
+      : "Incorrect Mobile Money PIN. Please try again.";
+  }
+  if (code.includes("INVALID_PHONE") || code.includes("PHONE")) {
+    return isFr
+      ? "Format de numéro Mobile Money invalide pour cet opérateur."
+      : "Invalid Mobile Money phone number format for this network.";
+  }
+  // Si c'est un code technique en MAJUSCULES_AVEC_UNDERSCORES, on ne l'affiche jamais brut au client
+  if (/^[A-Z0-9_ -]+$/.test(rawReason.trim())) {
+    return fallback;
+  }
+  return rawReason.trim();
+}
+
 export function getFeexPayConfig() {
   const apiKey = process.env.FEEXPAY_API_KEY?.trim() || "";
   const shopId = process.env.FEEXPAY_SHOP_ID?.trim() || "";

@@ -16,6 +16,7 @@ import {
   FEEXPAY_OPERATORS,
   FeexPayOperator,
   FeexPayOperatorCode,
+  translateFeexPayReason,
 } from "@/lib/feexpay";
 
 interface FeexPayMomoFormProps {
@@ -148,11 +149,7 @@ export function FeexPayMomoForm({
         stopPolling();
         setPhase("idle");
         setPendingRef(null);
-        const msg =
-          data.reason ||
-          (isFr
-            ? "Le paiement Mobile Money a été refusé ou annulé."
-            : "The Mobile Money payment was declined or cancelled.");
+        const msg = translateFeexPayReason(data.reason, isFr);
         setLocalError(msg);
         onError(msg);
       }
@@ -218,11 +215,7 @@ export function FeexPayMomoForm({
       const data = await res.json();
       if (!res.ok) {
         setPhase("idle");
-        const msg =
-          data.error ||
-          (isFr
-            ? "Impossible d'initier le paiement Mobile Money."
-            : "Unable to initiate Mobile Money payment.");
+        const msg = translateFeexPayReason(data.error, isFr);
         setLocalError(msg);
         onError(msg);
         return;
