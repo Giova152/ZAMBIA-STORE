@@ -335,42 +335,60 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Journal Preview */}
+      {/* Journal Preview — Editorial Magazine Layout */}
       {posts.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex items-end justify-between gap-4 border-b border-zinc-200/80 pb-4">
             <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-zinc-950">
               {locale === "fr" ? "Le Journal ZAMBIA" : "The ZAMBIA Journal"}
             </h2>
             <Link
               href="/blog"
-              className="text-xs font-bold uppercase tracking-wider text-copper-600 hover:underline"
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-600 transition hover:text-zinc-950 hover:underline"
             >
               {locale === "fr" ? "Tous les articles" : "All articles"}
             </Link>
           </div>
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
+          <div className="mt-7 grid gap-6 md:grid-cols-3">
             {posts.slice(0, 3).map((post) => {
               const content = locale === "fr" ? post.fr : post.en;
+              const coverMap: Record<string, string> = {
+                classique: "/images/tee-lusaka-black.jpg",
+                oversize: "/images/tee-kafue-emerald.jpg",
+                entretien: "/images/tee-copper-classic.jpg",
+                atelier: "/images/polo-atelier-navy.jpg",
+              };
+              const coverSrc = coverMap[post.category] || "/images/hero-zambia.jpg";
               return (
                 <Link
                   key={post.id}
                   href={`/blog/${post.slug}`}
-                  className="card-surface group flex flex-col p-5 transition hover:border-zinc-950"
+                  className="group flex flex-col"
                 >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span
-                      className="rounded px-2 py-0.5 font-bold uppercase text-white"
-                      style={{ backgroundColor: post.coverAccent }}
-                    >
+                  <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#F4F4F5] ring-1 ring-black/5">
+                    <img
+                      src={coverSrc}
+                      alt={content.title}
+                      className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="mt-3.5 flex items-center gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.12em] text-zinc-900">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: post.coverAccent }}
+                      />
                       {post.category}
                     </span>
+                    <span className="text-zinc-300">·</span>
                     <span className="text-zinc-500">{post.readingTimeMin} min</span>
                   </div>
-                  <h3 className="mt-3 font-display text-base font-bold text-zinc-950 group-hover:text-copper-600">
+                  <h3 className="mt-1.5 font-display text-base font-bold leading-snug text-zinc-950 transition group-hover:text-copper-600">
                     {content.title}
                   </h3>
-                  <p className="mt-2 line-clamp-2 text-xs text-zinc-600">{content.excerpt}</p>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
+                    {content.excerpt}
+                  </p>
                 </Link>
               );
             })}
