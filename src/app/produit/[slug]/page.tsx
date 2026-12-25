@@ -27,6 +27,7 @@ import { formatPrice, getStyleLabel } from "@/lib/format";
 import { getProductMedia } from "@/lib/product-images";
 import { GarmentSize, GarmentStyle } from "@/types/store";
 import { VideoDemoPreview } from "@/components/VideoDemoModal";
+import { ProductReviewsSection } from "@/components/ProductReviewsSection";
 
 const Garment3DViewer = dynamic(
   () => import("@/components/Garment3DViewer").then((m) => m.Garment3DViewer),
@@ -83,6 +84,10 @@ export default function ProductDetailPage() {
 
   const [activeSlide, setActiveSlide] = useState<"front" | "back" | "3d" | "video">("front");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [reviewSummary, setReviewSummary] = useState<{ average: number; count: number }>({
+    average: 0,
+    count: 0,
+  });
   const [addedFeedback, setAddedFeedback] = useState(false);
 
   useEffect(() => {
@@ -389,17 +394,34 @@ export default function ProductDetailPage() {
           {/* RIGHT: Step-by-step Vestiaire Configurator */}
           <div className="px-4 sm:px-0 lg:col-span-6">
             {/* Rating + Title + Price */}
-            <div className="flex items-center gap-2 text-xs">
+            <a href="#avis" className="inline-flex items-center gap-2 text-xs hover:opacity-80">
               <div className="flex items-center gap-0.5 text-amber-400">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <Star key={n} className="h-3.5 w-3.5 fill-current" />
+                  <Star
+                    key={n}
+                    className={`h-3.5 w-3.5 ${
+                      reviewSummary.count === 0 || n <= Math.round(reviewSummary.average)
+                        ? "fill-current"
+                        : "text-zinc-300"
+                    }`}
+                  />
                 ))}
               </div>
-              <span className="font-bold text-zinc-900">4.9/5</span>
-              <span className="text-zinc-500">
-                (128 {locale === "fr" ? "avis vérifiés" : "verified reviews"})
-              </span>
-            </div>
+              {reviewSummary.count > 0 ? (
+                <>
+                  <span className="font-bold text-zinc-900">
+                    {reviewSummary.average.toFixed(1)}/5
+                  </span>
+                  <span className="text-zinc-500">
+                    ({reviewSummary.count} {locale === "fr" ? "avis" : "reviews"})
+                  </span>
+                </>
+              ) : (
+                <span className="text-zinc-500">
+                  {locale === "fr" ? "Laisser le premier avis" : "Be the first to review"}
+                </span>
+              )}
+            </a>
 
             <h1 className="mt-2 font-display text-2xl font-bold uppercase tracking-tight text-zinc-950 sm:text-3xl">
               {title}
@@ -756,6 +778,12 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Section Avis Clients Vérifiés */}
+        <ProductReviewsSection
+          productId={product.id}
+          onSummaryChange={setReviewSummary}
+        />
       </div>
 
       {/* Sticky Mobile Add-to-Cart Bar */}

@@ -22,6 +22,9 @@ function ensureLocalStoreFile(): RuntimeStoreData {
     if (!parsed.settings) {
       parsed.settings = { ...DEFAULT_STORE_SETTINGS };
     }
+    if (!Array.isArray(parsed.reviews)) {
+      parsed.reviews = createSeedStoreData().reviews || [];
+    }
     return parsed;
   } catch {
     return createSeedStoreData();
@@ -70,6 +73,9 @@ export async function readStoreAsync(): Promise<RuntimeStoreData> {
     if (data?.payload) {
       const parsed = data.payload as RuntimeStoreData;
       if (!parsed.settings) parsed.settings = { ...DEFAULT_STORE_SETTINGS };
+      if (!Array.isArray(parsed.reviews)) {
+        parsed.reviews = createSeedStoreData().reviews || [];
+      }
       return parsed;
     }
 

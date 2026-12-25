@@ -276,6 +276,22 @@ export interface StoreSettings {
   bankBic: string;
 }
 
+export type ReviewStatus = "pending" | "published" | "hidden";
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  authorName: string;
+  authorEmail: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  status: ReviewStatus;
+  adminReply?: string;
+  createdAt: string;
+}
+
 export interface RuntimeStoreData {
   settings: StoreSettings;
   colors: StoreColor[];
@@ -284,6 +300,7 @@ export interface RuntimeStoreData {
   orders: Order[];
   tickets: SupportTicket[];
   posts: BlogPost[];
+  reviews?: ProductReview[];
   users: StoreUser[];
   auditLogs: AuditLog[];
   socialQueue: SocialQueueItem[];

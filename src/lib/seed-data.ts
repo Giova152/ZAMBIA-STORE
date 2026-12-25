@@ -699,7 +699,7 @@ export function createSeedStoreData(): RuntimeStoreData {
         caption:
           "Nouveau drop : Kafue Heavy 260 g/m² en Émeraude Kafue et Cuivre Lusaka. Personnalisable dès maintenant sur ZAMBIA STORE.",
         status: "simulated_sent",
-        note: "Mode démonstration — connectez les identifiants Meta Graph API pour publier automatiquement.",
+        note: "Connectez vos clés API Meta Graph pour publier automatiquement.",
         createdAt: "2026-12-21T16:00:00Z",
       },
       {
@@ -710,6 +710,48 @@ export function createSeedStoreData(): RuntimeStoreData {
         status: "manual_fallback",
         note: "Publication directe dans les groupes Facebook restreinte par les API officielles : utilisez le partage manuel / copier le lien.",
         createdAt: "2026-12-22T18:00:00Z",
+      },
+    ],
+    reviews: [
+      {
+        id: "rev-1",
+        productId: "prod-lusaka-classic",
+        authorName: "Amina B.",
+        authorEmail: "client@zambia-store.demo",
+        rating: 5,
+        title: "Coton épais et coupe impeccable",
+        comment:
+          "La teinte Cuivre Lusaka est magnifique en vrai, le col tient parfaitement après plusieurs lavages.",
+        verifiedPurchase: true,
+        status: "published",
+        adminReply: "Merci beaucoup Amina ! Ravi que la teinte Cuivre Lusaka vous plaise.",
+        createdAt: "2026-12-18T14:20:00Z",
+      },
+      {
+        id: "rev-2",
+        productId: "prod-kafue-oversize",
+        authorName: "Koffi M.",
+        authorEmail: "koffi.m@exemple.com",
+        rating: 5,
+        title: "Le 260 g/m² fait vraiment la différence",
+        comment:
+          "Tombé structuré sans être trop lourd. Le flocage au dos est super net.",
+        verifiedPurchase: true,
+        status: "published",
+        createdAt: "2026-12-20T10:15:00Z",
+      },
+      {
+        id: "rev-3",
+        productId: "prod-polo-atelier",
+        authorName: "Sarah D.",
+        authorEmail: "sarah.d@exemple.com",
+        rating: 4,
+        title: "Très chic, taille légèrement ajustée",
+        comment:
+          "Finition du col piqué irréprochable. Je conseille de prendre sa taille habituelle ou une au-dessus pour plus d'aisance.",
+        verifiedPurchase: true,
+        status: "published",
+        createdAt: "2026-12-21T16:40:00Z",
       },
     ],
     playlist: [

@@ -52,8 +52,10 @@ export async function GET(req: NextRequest) {
       lowStockCount: lowStockVariants.length,
       totalProducts: store.products.length,
       publishedColors: store.colors.filter((c) => c.status === "published").length,
+      pendingReviews: (store.reviews || []).filter((r) => r.status === "pending").length,
     },
     ...store,
+    reviews: store.reviews || [],
     lowStockVariants: lowStockVariants.slice(0, 30),
   });
 }
@@ -132,6 +134,16 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     ticketId: z.string(),
     status: z.enum(["nouveau", "en_cours", "reponse_envoyee", "cloture"]),
     replyBody: z.string().max(2000).optional(),
+  }),
+  z.object({
+    action: z.literal("moderate_review"),
+    reviewId: z.string(),
+    status: z.enum(["pending", "published", "hidden"]),
+    adminReply: z.string().max(1000).optional(),
+  }),
+  z.object({
+    action: z.literal("delete_review"),
+    reviewId: z.string(),
   }),
   z.object({
     action: z.literal("create_post"),
@@ -468,6 +480,41 @@ export async function POST(req: NextRequest) {
           );
         }
         return NextResponse.json({ ticket });
+      }
+
+      case "moderate_review": {
+        if (!Array.isArray(store.reviews)) store.reviews = [];
+        const review = store.reviews.find((r) => r.id === input.reviewId);
+        if (!review) return NextResponse.json({ error: "Avis introuvable" }, { status: 404 });
+        review.status = input.status;
+        if (typeof input.adminReply === "string") {
+          review.adminReply = input.adminReply.trim() || undefined;
+        }
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "review.moderated",
+          entityType: "product",
+          entityId: review.productId,
+          details: `Avis ${review.id} (${review.authorName}) -> ${review.status}`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ review });
+      }
+
+      case "delete_review": {
+        if (!Array.isArray(store.reviews)) store.reviews = [];
+        const idx = store.reviews.findIndex((r) => r.id === input.reviewId);
+        if (idx === -1) return NextResponse.json({ error: "Avis introuvable" }, { status: 404 });
+        const [removed] = store.reviews.splice(idx, 1);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "review.deleted",
+          entityType: "product",
+          entityId: removed.productId,
+          details: `Suppression avis ${removed.id} (${removed.authorName})`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({ deleted: true });
       }
 
       case "create_post": {

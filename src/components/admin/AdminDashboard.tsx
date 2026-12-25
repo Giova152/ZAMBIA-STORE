@@ -6,12 +6,20 @@ import {
   ShoppingCart,
   MessageSquare,
   AlertTriangle,
-  ArrowRight,
+  BarChart3,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
-import { OrderStatus } from "@/types/store";
+import { ConsumerStudyAnswer, OrderStatus } from "@/types/store";
+
+const MOTIVATION_LABELS: Record<ConsumerStudyAnswer["motivation"], string> = {
+  style_quotidien: "Style du quotidien",
+  cadeau: "Cadeau personnalisé",
+  qualite_matiere: "Qualité coton & grammage",
+  edition_limitee: "Édition capsule limitée",
+  decouverte_marque: "Découverte ZAMBIA STORE",
+};
 
 const STATUS_BADGE: Record<string, string> = {
   payee: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -49,6 +57,18 @@ export function AdminDashboard() {
       material: string;
       stock: number;
     }>;
+    studyTotal: number;
+    studyBreakdown: Array<{
+      motivation: ConsumerStudyAnswer["motivation"];
+      count: number;
+      percent: number;
+    }>;
+    studyNotes: Array<{
+      reference: string;
+      customerName: string;
+      motivation: ConsumerStudyAnswer["motivation"];
+      note: string;
+    }>;
   }>({
     totalOrders: 0,
     demoRevenueCents: 0,
@@ -58,6 +78,9 @@ export function AdminDashboard() {
     publishedColors: 0,
     recentOrders: [],
     lowStockVariants: [],
+    studyTotal: 0,
+    studyBreakdown: [],
+    studyNotes: [],
   });
   const [loading, setLoading] = useState(true);
 
@@ -67,6 +90,31 @@ export function AdminDashboard() {
       const res = await fetch("/api/admin", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
+        const ordersList: any[] = json.orders || [];
+        const answers = ordersList.filter((o) => o.consumerAnswer?.motivation);
+        const countByMot = new Map<ConsumerStudyAnswer["motivation"], number>();
+        for (const o of answers) {
+          const mot = o.consumerAnswer.motivation as ConsumerStudyAnswer["motivation"];
+          countByMot.set(mot, (countByMot.get(mot) || 0) + 1);
+        }
+        const studyBreakdown = Array.from(countByMot.entries())
+          .map(([motivation, count]) => ({
+            motivation,
+            count,
+            percent: answers.length > 0 ? Math.round((count / answers.length) * 100) : 0,
+          }))
+          .sort((a, b) => b.count - a.count);
+
+        const studyNotes = answers
+          .filter((o) => o.consumerAnswer?.note)
+          .slice(0, 4)
+          .map((o) => ({
+            reference: o.reference as string,
+            customerName: o.customerName as string,
+            motivation: o.consumerAnswer.motivation as ConsumerStudyAnswer["motivation"],
+            note: o.consumerAnswer.note as string,
+          }));
+
         setStats({
           totalOrders: json.stats?.totalOrders ?? 0,
           demoRevenueCents: json.stats?.demoRevenueCents ?? 0,
@@ -74,7 +122,7 @@ export function AdminDashboard() {
           lowStockCount: json.stats?.lowStockCount ?? 0,
           totalProducts: json.stats?.totalProducts ?? 0,
           publishedColors: json.stats?.publishedColors ?? 0,
-          recentOrders: (json.orders || []).slice(0, 5).map((o: any) => ({
+          recentOrders: ordersList.slice(0, 5).map((o: any) => ({
             id: o.id,
             reference: o.reference,
             customerName: o.customerName,
@@ -89,6 +137,9 @@ export function AdminDashboard() {
             material: v.material,
             stock: v.stock,
           })),
+          studyTotal: answers.length,
+          studyBreakdown,
+          studyNotes,
         });
       }
     } catch {
@@ -203,10 +254,9 @@ export function AdminDashboard() {
             <button
               type="button"
               onClick={() => router.push("/zsadmin?tab=orders")}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
+              className="text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
             >
-              <span>{locale === "fr" ? "Tout voir" : "View all"}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              {locale === "fr" ? "Tout voir" : "View all"}
             </button>
           </div>
 
@@ -258,10 +308,9 @@ export function AdminDashboard() {
             <button
               type="button"
               onClick={() => router.push("/zsadmin?tab=products")}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
+              className="text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
             >
-              <span>{locale === "fr" ? "Gérer le stock" : "Manage stock"}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              {locale === "fr" ? "Gérer le stock" : "Manage stock"}
             </button>
           </div>
 
@@ -308,6 +357,73 @@ export function AdminDashboard() {
           </div>
         </section>
       </div>
+
+      {/* Synthèse Étude de Consommation */}
+      <section className="rounded-xl border border-zinc-200/90 bg-white">
+        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-zinc-700" />
+            <h2 className="text-sm font-bold text-zinc-950">
+              {locale === "fr"
+                ? "Étude de consommation — Motivations d'achat"
+                : "Consumer study — Purchase motivations"}
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-zinc-500">
+            {stats.studyTotal} {locale === "fr" ? "réponse(s)" : "response(s)"}
+          </span>
+        </div>
+
+        {stats.studyTotal === 0 ? (
+          <p className="px-5 py-8 text-center text-xs text-zinc-500">
+            {locale === "fr"
+              ? "Aucune réponse d'étude de consommation enregistrée pour le moment."
+              : "No consumer study responses recorded yet."}
+          </p>
+        ) : (
+          <div className="grid gap-6 p-5 lg:grid-cols-2">
+            <div className="space-y-3">
+              {stats.studyBreakdown.map((row) => (
+                <div key={row.motivation}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-zinc-800">
+                      {MOTIVATION_LABELS[row.motivation]}
+                    </span>
+                    <span className="font-bold text-zinc-950">
+                      {row.count} ({row.percent}%)
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full rounded-full bg-zinc-950"
+                      style={{ width: `${row.percent}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {stats.studyNotes.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  {locale === "fr" ? "Commentaires clients récents" : "Recent customer notes"}
+                </p>
+                {stats.studyNotes.map((n) => (
+                  <div
+                    key={n.reference}
+                    className="rounded-lg border border-zinc-100 bg-zinc-50/80 p-3 text-xs"
+                  >
+                    <p className="text-zinc-700">« {n.note} »</p>
+                    <p className="mt-1 text-[11px] text-zinc-400">
+                      {n.customerName} · {n.reference} · {MOTIVATION_LABELS[n.motivation]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
