@@ -1,40 +1,34 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Settings, Tag, Building2, CreditCard } from "lucide-react";
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  Plus,
+  Save,
+  Settings,
+  Tag,
+  Trash2,
+  Truck,
+} from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
+import { StoreSettings } from "@/types/store";
 
-interface StoreSettings {
-  storeName: string;
-  defaultCurrency: string;
-  siteUrl: string;
-  freeShippingThresholdCents: number;
-  standardShippingCents: number;
-  flocageFeeCents: number;
-  badgeFeeCents: number;
-  bankIban: string;
-  bankBic: string;
-  promoCodes: Array<{
-    code: string;
-    discountPercent: number;
-    active: boolean;
-  }>;
-}
+type SettingsTab = "livraison" | "promo" | "general" | "paiement";
 
 export function AdminSettings() {
-  const [settings, setSettings] = useState<StoreSettings>({
-    storeName: "ZAMBIA STORE",
-    defaultCurrency: "EUR",
-    siteUrl: "",
-    freeShippingThresholdCents: 8000,
-    standardShippingCents: 500,
-    flocageFeeCents: 500,
-    badgeFeeCents: 300,
-    bankIban: "",
-    bankBic: "",
-    promoCodes: [],
-  });
+  const { refreshCatalog } = useStore();
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [loading, setLoading] = useState(true);
-  const [activeSection, setActiveSection] = useState("general");
+  const [saving, setSaving] = useState(false);
+  const [activeSection, setActiveSection] = useState<SettingsTab>("livraison");
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const [newPromoCode, setNewPromoCode] = useState("");
+  const [newPromoPct, setNewPromoPct] = useState("10");
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -42,10 +36,12 @@ export function AdminSettings() {
       const res = await fetch("/api/admin", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
-        setSettings(json.settings || settings);
+        if (json.settings) {
+          setSettings({ ...DEFAULT_STORE_SETTINGS, ...json.settings });
+        }
       }
     } catch {
-      // Ignorer
+      // Ignore
     } finally {
       setLoading(false);
     }
@@ -55,365 +51,553 @@ export function AdminSettings() {
     fetchSettings();
   }, [fetchSettings]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget as HTMLFormElement);
+  const persistSettings = async (next: StoreSettings, successLabel = "Paramètres enregistrés.") => {
+    setSaving(true);
+    setFeedback(null);
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_settings",
-          settings: {
-            storeName: String(fd.get("storeName") || settings.storeName),
-            defaultCurrency: String(fd.get("defaultCurrency") || settings.defaultCurrency),
-            siteUrl: String(fd.get("siteUrl") || settings.siteUrl),
-            freeShippingThresholdCents: Math.round(
-              Number(fd.get("freeShippingThreshold") || settings.freeShippingThresholdCents)
-            ),
-            standardShippingCents: Math.round(
-              Number(fd.get("standardShipping") || settings.standardShippingCents)
-            ),
-            flocageFeeCents: Math.round(
-              Number(fd.get("flocageFee") || settings.flocageFeeCents)
-            ),
-            badgeFeeCents: Math.round(
-              Number(fd.get("badgeFee") || settings.badgeFeeCents)
-            ),
-            bankIban: String(fd.get("bankIban") || settings.bankIban),
-            bankBic: String(fd.get("bankBic") || settings.bankBic),
-            promoCodes: settings.promoCodes,
-          },
+          ...next,
         }),
       });
-      if (res.ok) {
-        await fetchSettings();
-        alert("Paramètres enregistrés.");
-      } else {
-        const json = await res.json().catch(() => ({}));
-        alert(json.error || "Échec de l'enregistrement.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: "err",
+          text: json.error || "Impossible d'enregistrer les paramètres.",
+        });
+        return false;
       }
+      if (json.settings) {
+        setSettings({ ...DEFAULT_STORE_SETTINGS, ...json.settings });
+      }
+      await refreshCatalog();
+      setFeedback({ type: "ok", text: successLabel });
+      return true;
     } catch {
-      alert("Erreur réseau.");
+      setFeedback({ type: "err", text: "Erreur réseau." });
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleAddPromo = (e: React.FormEvent) => {
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget as HTMLFormElement);
-    const code = String(fd.get("promoCode") || "").trim().toUpperCase();
-    const pct = Number(fd.get("promoPct") || 0);
-    if (!code || !pct) return;
-    setSettings({
+    await persistSettings(settings);
+  };
+
+  const handleAddPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = newPromoCode.trim().toUpperCase().replace(/\s+/g, "");
+    const pct = Math.min(80, Math.max(1, Math.round(Number(newPromoPct) || 0)));
+    if (code.length < 2 || !pct) {
+      setFeedback({ type: "err", text: "Saisissez un code (2 car. min.) et un pourcentage entre 1 et 80 %." });
+      return;
+    }
+    if (settings.promoCodes.some((p) => p.code.toUpperCase() === code)) {
+      setFeedback({ type: "err", text: `Le code ${code} existe déjà.` });
+      return;
+    }
+    const next: StoreSettings = {
       ...settings,
-      promoCodes: [
-        ...settings.promoCodes,
-        { code, discountPercent: pct, active: true },
-      ],
-    });
-    // TODO: persist via API
+      promoCodes: [...settings.promoCodes, { code, discountPercent: pct, active: true }],
+    };
+    const ok = await persistSettings(next, `Code promo ${code} (-${pct}%) ajouté.`);
+    if (ok) {
+      setNewPromoCode("");
+      setNewPromoPct("10");
+    }
+  };
+
+  const handleTogglePromo = async (code: string) => {
+    const next: StoreSettings = {
+      ...settings,
+      promoCodes: settings.promoCodes.map((p) =>
+        p.code === code ? { ...p, active: !p.active } : p
+      ),
+    };
+    await persistSettings(next, `Statut du code ${code} mis à jour.`);
+  };
+
+  const handleDeletePromo = async (code: string) => {
+    const next: StoreSettings = {
+      ...settings,
+      promoCodes: settings.promoCodes.filter((p) => p.code !== code),
+    };
+    await persistSettings(next, `Code promo ${code} supprimé.`);
   };
 
   if (loading) {
     return (
-      <div className="font-admin flex flex-col items-center justify-center py-20 text-center">
-        <p className="text-sm text-zinc-600">Chargement des paramètres…</p>
+      <div className="font-admin flex items-center justify-center py-20 text-sm text-zinc-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        Chargement des paramètres…
       </div>
     );
   }
 
+  const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
+    { id: "livraison", label: "Livraison & Tarifs", icon: Truck },
+    { id: "promo", label: `Codes promo (${settings.promoCodes.length})`, icon: Tag },
+    { id: "general", label: "Général & Vitrine", icon: Settings },
+    { id: "paiement", label: "Virement bancaire", icon: Building2 },
+  ];
+
   return (
     <div className="font-admin space-y-6">
-      <h2 className="font-display text-xl font-bold text-zinc-950">
-        Paramètres Boutique
-      </h2>
-
-      {/* Navigation rapide */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {["general", "promo", "paiement"].map((section) => (
-          <button
-            key={section}
-            type="button"
-            onClick={() => setActiveSection(section)}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
-              activeSection === section
-                ? "bg-zinc-950 text-white"
-                : "bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50"
-            }`}
-          >
-            {section === "general" ? "Général" : section === "promo" ? "Codes promo" : "Paiement"}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-bold text-zinc-950">
+          Paramètres Boutique
+        </h2>
       </div>
 
-      {activeSection === "general" && (
-        <div className="card-surface p-5 sm:p-6 space-y-5">
-          <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Navigation par onglets */}
+      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveSection(tab.id);
+                setFeedback(null);
+              }}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                active
+                  ? "bg-zinc-950 text-white"
+                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {feedback && (
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
+            feedback.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.type === "ok" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {/* 1. LIVRAISON & TARIFS */}
+      {activeSection === "livraison" && (
+        <div className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6">
+          <div className="mb-5 rounded-xl border border-zinc-100 bg-zinc-50 px-4 py-3 text-xs text-zinc-700">
+            Règle active :{" "}
+            <strong className="text-zinc-950">
+              Livraison offerte dès {(settings.freeShippingThresholdCents / 100).toFixed(2)} €
+            </strong>
+            , sinon{" "}
+            <strong className="text-zinc-950">
+              {(settings.standardShippingCents / 100).toFixed(2)} €
+            </strong>{" "}
+            (flocage : +{(settings.flocageFeeCents / 100).toFixed(2)} €, écusson : +
+            {(settings.badgeFeeCents / 100).toFixed(2)} €).
+          </div>
+
+          <form onSubmit={handleSaveForm} className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                Nom de la boutique
-              </label>
-              <input
-                required
-                value={settings.storeName}
-                onChange={(e) =>
-                  setSettings({ ...settings, storeName: e.target.value })
-                }
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                Devise par défaut
-              </label>
-              <select
-                value={settings.defaultCurrency}
-                onChange={(e) =>
-                  setSettings({ ...settings, defaultCurrency: e.target.value })
-                }
-                className="input-field"
-              >
-                <option value="EUR">EUR (€)</option>
-                <option value="USD">USD ($)</option>
-                <option value="XAF">XAF (FCFA)</option>
-                <option value="XOF">XOF (FCFA)</option>
-                <option value="ZMW">ZMW (Kwacha zambien)</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                URL du site
-              </label>
-              <input
-                type="url"
-                value={settings.siteUrl}
-                onChange={(e) =>
-                  setSettings({ ...settings, siteUrl: e.target.value })
-                }
-                placeholder="https://zambia-store.com"
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
                 Seuil livraison offerte (€)
               </label>
               <input
                 type="number"
+                min={0}
+                step="1"
                 value={settings.freeShippingThresholdCents / 100}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    freeShippingThresholdCents: Math.round(
-                      Number(e.target.value || 0) * 100
+                    freeShippingThresholdCents: Math.max(
+                      0,
+                      Math.round(Number(e.target.value || 0) * 100)
                     ),
                   })
                 }
                 className="input-field"
               />
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Mettez 0 pour offrir la livraison sur toutes les commandes.
+              </p>
             </div>
+
             <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                Frais de port standard (€)
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Frais de livraison standard (€)
               </label>
               <input
                 type="number"
-                step="0.5"
+                min={0}
+                step="0.1"
                 value={settings.standardShippingCents / 100}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    standardShippingCents: Math.round(
-                      Number(e.target.value || 0) * 100
+                    standardShippingCents: Math.max(
+                      0,
+                      Math.round(Number(e.target.value || 0) * 100)
                     ),
                   })
                 }
                 className="input-field"
               />
             </div>
+
             <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                Frais flocage (€)
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Supplément flocage dos (€)
               </label>
               <input
                 type="number"
+                min={0}
                 step="0.5"
                 value={settings.flocageFeeCents / 100}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    flocageFeeCents: Math.round(
-                      Number(e.target.value || 0) * 100
-                    ),
+                    flocageFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
                   })
                 }
                 className="input-field"
               />
             </div>
+
             <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                Frais écusson (€)
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Supplément écusson brodé (€)
               </label>
               <input
                 type="number"
+                min={0}
                 step="0.5"
                 value={settings.badgeFeeCents / 100}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    badgeFeeCents: Math.round(
-                      Number(e.target.value || 0) * 100
-                    ),
+                    badgeFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
                   })
                 }
                 className="input-field"
               />
             </div>
-            <div className="lg:col-span-3 flex items-end">
+
+            <div className="sm:col-span-2 pt-2">
               <button
                 type="submit"
+                disabled={saving}
                 className="btn-primary py-2.5 text-xs uppercase tracking-wider"
               >
-                <Settings className="h-3.5 w-3.5 mr-1.5" />
-                Enregistrer les paramètres
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Enregistrer les tarifs livraison
               </button>
             </div>
           </form>
         </div>
       )}
 
+      {/* 2. CODES PROMO & RELANCE PANIER */}
       {activeSection === "promo" && (
-        <div className="card-surface p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <form
-              onSubmit={handleAddPromo}
-              className="flex flex-col sm:flex-row gap-3 flex-1"
-            >
+        <div className="space-y-5">
+          <div className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6 space-y-5">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-950">Créer un code promo</h3>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Applicable immédiatement dans le panier et au checkout.
+              </p>
+            </div>
+
+            <form onSubmit={handleAddPromo} className="flex flex-col gap-3 sm:flex-row">
               <input
                 type="text"
-                name="promoCode"
-                placeholder="Code (ex: ZAMBIA10)"
-                className="input-field"
+                value={newPromoCode}
+                onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
+                placeholder="Code (ex: VIP20)"
+                className="input-field flex-1 uppercase"
               />
-              <input
-                type="number"
-                name="promoPct"
-                placeholder="%"
-                className="input-field w-20"
-              />
-              <button type="submit" className="btn-primary px-4 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={80}
+                  value={newPromoPct}
+                  onChange={(e) => setNewPromoPct(e.target.value)}
+                  className="input-field w-24"
+                  aria-label="Pourcentage de réduction"
+                />
+                <span className="text-sm font-bold text-zinc-600">%</span>
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary px-5 py-2.5 text-xs uppercase tracking-wider"
+              >
+                <Plus className="h-3.5 w-3.5" />
                 Ajouter
               </button>
             </form>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse divide-y divide-zinc-200">
-              <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50">
-                  <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
-                    Code
-                  </th>
-                  <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
-                    Réduction
-                  </th>
-                  <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
-                    Actif
-                  </th>
-                  <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500 text-right">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {settings.promoCodes.map((p, idx) => (
-                  <tr key={idx}>
-                    <td className="px-4 py-3 font-bold text-zinc-950">
-                      {p.code}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-600">
-                      -{p.discountPercent}%
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          p.active
-                            ? "bg-emeraldBrand-100 text-emeraldBrand-800"
-                            : "bg-zinc-100 text-zinc-600"
-                        }`}
-                      >
-                        {p.active ? "Oui" : "Non"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        className="text-xs font-bold text-red-600 hover:text-red-700"
-                      >
-                        Supprimer
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {settings.promoCodes.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-sm text-zinc-500">
-                      Aucun code promo configuré.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
-      {activeSection === "paiement" && (
-        <div className="card-surface p-5 sm:p-6 space-y-5">
-          <h3 className="font-display font-bold text-lg text-zinc-950">
-            Coordonnées bancaires (virement)
-          </h3>
-          <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                IBAN
+            <div className="overflow-x-auto rounded-xl border border-zinc-200">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-200 bg-zinc-50">
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">Code</th>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">Réduction</th>
+                    <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">Statut</th>
+                    <th className="px-4 py-3 text-right text-[10px] font-bold uppercase text-zinc-500">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {settings.promoCodes.map((p) => (
+                    <tr key={p.code}>
+                      <td className="px-4 py-3 font-mono font-bold text-zinc-950">{p.code}</td>
+                      <td className="px-4 py-3 font-semibold text-zinc-700">-{p.discountPercent}%</td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleTogglePromo(p.code)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            p.active
+                              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                              : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {p.active ? "Actif" : "Désactivé"}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleDeletePromo(p.code)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Supprimer
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {settings.promoCodes.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-xs text-zinc-500">
+                        Aucun code promo configuré.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Relance panier abandonné */}
+          <form
+            onSubmit={handleSaveForm}
+            className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-950">Relance panier abandonné</h3>
+                <p className="text-xs text-zinc-500">
+                  Propose automatiquement un code promo aux visiteurs ayant un panier en attente.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-zinc-800">
+                <input
+                  type="checkbox"
+                  checked={settings.retargetingEnabled}
+                  onChange={(e) =>
+                    setSettings({ ...settings, retargetingEnabled: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-zinc-950"
+                />
+                Activée
+              </label>
+            </div>
+
+            <div className="max-w-xs">
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Code promo proposé en relance
               </label>
               <input
                 type="text"
-                value={settings.bankIban}
+                value={settings.retargetingPromoCode}
                 onChange={(e) =>
-                  setSettings({ ...settings, bankIban: e.target.value })
+                  setSettings({
+                    ...settings,
+                    retargetingPromoCode: e.target.value.toUpperCase(),
+                  })
                 }
-                placeholder="FR76 1234 5678 9012 3456 7890 123"
+                className="input-field uppercase"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary py-2.5 text-xs uppercase tracking-wider"
+            >
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              Enregistrer
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* 3. GÉNÉRAL & VITRINE */}
+      {activeSection === "general" && (
+        <div className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6">
+          <form onSubmit={handleSaveForm} className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Nom de la boutique
+              </label>
+              <input
+                required
+                value={settings.storeName}
+                onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                E-mail support & alertes commandes
+              </label>
+              <input
+                required
+                type="email"
+                value={settings.supportEmail}
+                onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Bandeau d&apos;annonce (FR)
+              </label>
+              <input
+                required
+                value={settings.announcementFr}
+                onChange={(e) => setSettings({ ...settings, announcementFr: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Bandeau d&apos;annonce (EN)
+              </label>
+              <input
+                required
+                value={settings.announcementEn}
+                onChange={(e) => setSettings({ ...settings, announcementEn: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Titre principal (Hero)
+              </label>
+              <input
+                required
+                value={settings.heroTitleFr}
+                onChange={(e) => setSettings({ ...settings, heroTitleFr: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-bold text-zinc-800">
+                Sous-titre principal (Hero)
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={settings.heroSubtitleFr}
+                onChange={(e) => setSettings({ ...settings, heroSubtitleFr: e.target.value })}
+                className="input-field min-h-[76px]"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-zinc-800">
+                <input
+                  type="checkbox"
+                  checked={settings.musicEnabled}
+                  onChange={(e) => setSettings({ ...settings, musicEnabled: e.target.checked })}
+                  className="h-4 w-4 accent-zinc-950"
+                />
+                Activer l&apos;ambiance musicale sur la boutique
+              </label>
+            </div>
+            <div className="sm:col-span-2 pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary py-2.5 text-xs uppercase tracking-wider"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Enregistrer les paramètres généraux
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* 4. PAIEMENT (VIREMENT BANCAIRE) */}
+      {activeSection === "paiement" && (
+        <div className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6">
+          <h3 className="text-sm font-bold text-zinc-950">
+            Coordonnées bancaires (virement SEPA / international)
+          </h3>
+          <p className="mt-1 text-xs text-zinc-500">
+            Affichées au client sur `/commande` lorsqu&apos;il sélectionne le virement bancaire.
+          </p>
+          <form onSubmit={handleSaveForm} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">IBAN</label>
+              <input
+                required
+                type="text"
+                value={settings.bankIban}
+                onChange={(e) => setSettings({ ...settings, bankIban: e.target.value })}
                 className="input-field font-mono"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                BIC
-              </label>
+              <label className="mb-1 block text-xs font-bold text-zinc-800">BIC / SWIFT</label>
               <input
+                required
                 type="text"
                 value={settings.bankBic}
-                onChange={(e) =>
-                  setSettings({ ...settings, bankBic: e.target.value })
-                }
-                placeholder="CEPAFRPPXXX"
+                onChange={(e) => setSettings({ ...settings, bankBic: e.target.value.toUpperCase() })}
                 className="input-field font-mono uppercase"
               />
             </div>
-            <div className="lg:col-span-3">
-              <p className="text-sm text-zinc-500">
-                Ces coordonnées apparaissent sur la page de paiement lorsque le client
-                choisit le virement bancaire.
-              </p>
-            </div>
-            <div className="lg:col-span-3 flex items-end">
+            <div className="sm:col-span-2 pt-2">
               <button
                 type="submit"
+                disabled={saving}
                 className="btn-primary py-2.5 text-xs uppercase tracking-wider"
               >
-                <Building2 className="h-3.5 w-3.5 mr-1.5" />
-                Enregistrer
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Enregistrer les coordonnées bancaires
               </button>
             </div>
           </form>
