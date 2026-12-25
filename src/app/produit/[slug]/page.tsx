@@ -246,7 +246,7 @@ export default function ProductDetailPage() {
                       className="h-full w-full object-cover"
                     />
                     {badgeEnabled && (
-                      <div className="absolute right-[26%] top-[30%] flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-emeraldBrand-700 font-display text-xs font-extrabold text-white shadow-lg">
+                      <div className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-emeraldBrand-700 font-display text-xs font-extrabold text-white shadow-lg">
                         Z
                       </div>
                     )}

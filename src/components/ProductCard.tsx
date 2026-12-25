@@ -51,6 +51,8 @@ export function ProductCard({ product }: ProductCardProps) {
           <img
             src={media.front}
             alt={title}
+            width={320}
+            height={400}
             className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
           />
         </Link>

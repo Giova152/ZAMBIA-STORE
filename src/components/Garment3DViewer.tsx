@@ -146,9 +146,19 @@ export function Garment3DViewer({
       dragging = false;
     };
 
+    const handleResize = () => {
+      if (!container || !renderer || !cameraRef.current) return;
+      const width = container.clientWidth || 400;
+      const height = container.clientHeight || 400;
+      renderer.setSize(width, height);
+      cameraRef.current.aspect = width / height;
+      cameraRef.current.updateProjectionMatrix();
+    };
+
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("resize", handleResize);
 
     let rafId = 0;
     const animate = () => {
@@ -165,6 +175,7 @@ export function Garment3DViewer({
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("resize", handleResize);
       renderer.dispose();
     };
   }, [style, grammageGsm]);
@@ -212,7 +223,7 @@ export function Garment3DViewer({
   }
 
   return (
-    <div className="relative aspect-square overflow-hidden bg-gradient-to-b from-zinc-100 to-zinc-200/80 sm:rounded-2xl">
+    <div className="relative aspect-square overflow-hidden bg-gradient-to-b from-zinc-100 to-zinc-200/80 sm:rounded-2xl max-h-[60vh] md:max-h-[70vh]">
       <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
       {/* Top-right Grammage / Density Indicator */}

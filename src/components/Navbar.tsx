@@ -44,7 +44,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-10 w-10 -ml-2 items-center justify-center text-zinc-950 transition hover:opacity-60"
+            className="inline-flex h-10 w-10 items-center justify-center text-zinc-950 transition hover:opacity-60"
             aria-label="Menu"
           >
             {mobileOpen ? <X className="h-5 w-5 stroke-[1.75]" /> : <Menu className="h-5 w-5 stroke-[1.75]" />}
