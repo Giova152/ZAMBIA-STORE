@@ -14,6 +14,7 @@ import {
   StoreUser,
 } from "@/types/store";
 import { DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 interface RuntimeInfo {
   mode: "demo" | "supabase";
@@ -50,6 +51,19 @@ interface StoreContextValue {
   setPreferredCategory: (cat: ProductCategory | null) => void;
   clearPreferences: () => void;
   currentUser: StoreUser | null;
+  authLoading: boolean;
+  supabaseAuthEnabled: boolean;
+  signUpCustomer: (params: {
+    fullName: string;
+    email: string;
+    password: string;
+    phone?: string;
+  }) => Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }>;
+  signInCustomer: (params: {
+    email: string;
+    password: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  resetCustomerPassword: (email: string) => Promise<{ ok: boolean; error?: string }>;
   loginDemoAccount: (role: "client" | "content_manager" | "admin", customEmail?: string, customName?: string) => void;
   logout: () => void;
 }
@@ -123,7 +137,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [preferredCategory, setPreferredCategoryState] = useState<ProductCategory | null>(null);
   const [currentUser, setCurrentUser] = useState<StoreUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [hydrated, setHydrated] = useState(false);
+  const supabaseAuthEnabled = Boolean(getSupabaseBrowserClient());
 
   const refreshCatalog = useCallback(async () => {
     try {
@@ -180,7 +196,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (savedFavs) setFavorites(JSON.parse(savedFavs));
 
       const savedUser = localStorage.getItem(STORAGE_KEYS.user);
-      if (savedUser) setCurrentUser(JSON.parse(savedUser));
+      if (savedUser && !getSupabaseBrowserClient()) {
+        setCurrentUser(JSON.parse(savedUser));
+      }
 
       const savedPref = localStorage.getItem(STORAGE_KEYS.prefCat) as ProductCategory | null;
       if (savedPref) setPreferredCategoryState(savedPref);
@@ -189,6 +207,85 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setHydrated(true);
     }
+  }, []);
+
+  // Synchronisation de session client réelle avec Supabase Auth
+  useEffect(() => {
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    const mapSupabaseUser = async (sbUser: {
+      id: string;
+      email?: string;
+      created_at?: string;
+      user_metadata?: Record<string, unknown>;
+    }): Promise<StoreUser> => {
+      const metaName =
+        typeof sbUser.user_metadata?.full_name === "string"
+          ? sbUser.user_metadata.full_name
+          : "";
+      const metaPhone =
+        typeof sbUser.user_metadata?.phone === "string" ? sbUser.user_metadata.phone : undefined;
+
+      let profileName = metaName;
+      let profilePhone = metaPhone;
+      try {
+        const { data: prof } = await sb
+          .from("profiles")
+          .select("full_name, phone")
+          .eq("id", sbUser.id)
+          .maybeSingle();
+        if (prof?.full_name) profileName = prof.full_name;
+        if (prof?.phone) profilePhone = prof.phone;
+      } catch {
+        // Fallback silencieux sur metadata si table profiles inaccessible
+      }
+
+      return {
+        id: sbUser.id,
+        fullName: profileName || sbUser.email?.split("@")[0] || "Client ZAMBIA",
+        email: sbUser.email || "",
+        phone: profilePhone,
+        role: "client",
+        addresses: [],
+        createdAt: sbUser.created_at || new Date().toISOString(),
+      };
+    };
+
+    sb.auth
+      .getUser()
+      .then(async ({ data }) => {
+        if (!mounted) return;
+        if (data.user) {
+          const mapped = await mapSupabaseUser(data.user);
+          if (mounted) setCurrentUser(mapped);
+        } else {
+          setCurrentUser(null);
+        }
+      })
+      .finally(() => {
+        if (mounted) setAuthLoading(false);
+      });
+
+    const { data: authSub } = sb.auth.onAuthStateChange(async (_event, session) => {
+      if (!mounted) return;
+      if (session?.user) {
+        const mapped = await mapSupabaseUser(session.user);
+        if (mounted) setCurrentUser(mapped);
+      } else {
+        setCurrentUser(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authSub.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -273,6 +370,145 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPreferredCategory(null);
   }, [setPreferredCategory]);
 
+  const signUpCustomer = useCallback(
+    async (params: {
+      fullName: string;
+      email: string;
+      password: string;
+      phone?: string;
+    }): Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }> => {
+      const cleanEmail = params.email.trim().toLowerCase();
+      const cleanName = params.fullName.trim();
+      const cleanPhone = params.phone?.trim() || undefined;
+      const sb = getSupabaseBrowserClient();
+
+      if (!sb) {
+        const localUser: StoreUser = {
+          id: `usr-${Date.now()}`,
+          fullName: cleanName || cleanEmail.split("@")[0],
+          email: cleanEmail,
+          phone: cleanPhone,
+          role: "client",
+          addresses: [],
+          createdAt: new Date().toISOString(),
+        };
+        setCurrentUser(localUser);
+        try {
+          localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(localUser));
+        } catch {}
+        return { ok: true };
+      }
+
+      const { data, error } = await sb.auth.signUp({
+        email: cleanEmail,
+        password: params.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/compte`,
+          data: {
+            full_name: cleanName,
+            phone: cleanPhone || "",
+          },
+        },
+      });
+
+      if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes("already registered") || msg.includes("already exists")) {
+          return {
+            ok: false,
+            error: "Un compte existe déjà avec cette adresse e-mail. Connectez-vous.",
+          };
+        }
+        return { ok: false, error: error.message };
+      }
+
+      if (data.user && data.session) {
+        await sb
+          .from("profiles")
+          .upsert({
+            id: data.user.id,
+            email: cleanEmail,
+            full_name: cleanName,
+            phone: cleanPhone || null,
+            role: "client",
+          })
+          .then(() => undefined, () => undefined);
+        return { ok: true, needsEmailConfirmation: false };
+      }
+
+      return { ok: true, needsEmailConfirmation: true };
+    },
+    []
+  );
+
+  const signInCustomer = useCallback(
+    async (params: {
+      email: string;
+      password: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const cleanEmail = params.email.trim().toLowerCase();
+      const sb = getSupabaseBrowserClient();
+
+      if (!sb) {
+        const localUser: StoreUser = {
+          id: `usr-${Date.now()}`,
+          fullName: cleanEmail.split("@")[0],
+          email: cleanEmail,
+          role: "client",
+          addresses: [],
+          createdAt: new Date().toISOString(),
+        };
+        setCurrentUser(localUser);
+        try {
+          localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(localUser));
+        } catch {}
+        return { ok: true };
+      }
+
+      const { error } = await sb.auth.signInWithPassword({
+        email: cleanEmail,
+        password: params.password,
+      });
+
+      if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes("invalid login") || msg.includes("invalid credentials")) {
+          return { ok: false, error: "E-mail ou mot de passe incorrect." };
+        }
+        if (msg.includes("email not confirmed")) {
+          return {
+            ok: false,
+            error: "Veuillez confirmer votre e-mail via le lien reçu avant de vous connecter.",
+          };
+        }
+        return { ok: false, error: error.message };
+      }
+
+      return { ok: true };
+    },
+    []
+  );
+
+  const resetCustomerPassword = useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      const sb = getSupabaseBrowserClient();
+      if (!sb) {
+        return {
+          ok: false,
+          error: "La réinitialisation par e-mail est active uniquement en production.",
+        };
+      }
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/compte`,
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    },
+    []
+  );
+
   const loginDemoAccount = useCallback(
     (role: "client" | "content_manager" | "admin", customEmail?: string, customName?: string) => {
       const base = DEMO_USERS[role];
@@ -290,6 +526,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    const sb = getSupabaseBrowserClient();
+    if (sb) {
+      sb.auth.signOut().catch(() => undefined);
+    }
     setCurrentUser(null);
     try {
       localStorage.removeItem(STORAGE_KEYS.user);
@@ -329,6 +569,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPreferredCategory,
     clearPreferences,
     currentUser,
+    authLoading,
+    supabaseAuthEnabled,
+    signUpCustomer,
+    signInCustomer,
+    resetCustomerPassword,
     loginDemoAccount,
     logout,
   };

@@ -3,7 +3,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
+  CheckCircle2,
   Heart,
+  Loader2,
   LogOut,
   MapPin,
   Package,
@@ -19,7 +22,10 @@ export default function AccountPage() {
   const {
     locale,
     currentUser,
-    loginDemoAccount,
+    authLoading,
+    signUpCustomer,
+    signInCustomer,
+    resetCustomerPassword,
     logout,
     favorites,
     products,
@@ -54,20 +60,72 @@ export default function AccountPage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register" | "reset">("login");
   const [fullNameInput, setFullNameInput] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [authSuccess, setAuthSuccess] = useState("");
 
-  const handleCustomerAuth = (e: React.FormEvent) => {
+  const handleCustomerAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError("");
+    setAuthSuccess("");
     if (!emailInput.trim()) return;
-    const displayName =
-      authMode === "register" && fullNameInput.trim()
-        ? fullNameInput.trim()
-        : emailInput.split("@")[0];
-    loginDemoAccount("client", emailInput.trim(), displayName);
-    setPasswordInput("");
+
+    setSubmitting(true);
+    try {
+      if (authMode === "reset") {
+        const res = await resetCustomerPassword(emailInput.trim());
+        if (!res.ok) {
+          setAuthError(res.error || "Impossible d'envoyer le lien de réinitialisation.");
+        } else {
+          setAuthSuccess(
+            locale === "fr"
+              ? "Un lien de réinitialisation vient d'être envoyé à votre adresse e-mail."
+              : "A password reset link has been sent to your email."
+          );
+        }
+        return;
+      }
+
+      if (authMode === "register") {
+        const res = await signUpCustomer({
+          fullName: fullNameInput.trim(),
+          email: emailInput.trim(),
+          password: passwordInput,
+          phone: phoneInput.trim() || undefined,
+        });
+        if (!res.ok) {
+          setAuthError(res.error || "Erreur lors de la création du compte.");
+        } else if (res.needsEmailConfirmation) {
+          setAuthSuccess(
+            locale === "fr"
+              ? "Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre adresse puis connectez-vous."
+              : "Account created! Please check your inbox to confirm your email, then sign in."
+          );
+          setPasswordInput("");
+          setAuthMode("login");
+        } else {
+          setPasswordInput("");
+        }
+        return;
+      }
+
+      const res = await signInCustomer({
+        email: emailInput.trim(),
+        password: passwordInput,
+      });
+      if (!res.ok) {
+        setAuthError(res.error || "E-mail ou mot de passe incorrect.");
+      } else {
+        setPasswordInput("");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const favoriteProducts = useMemo(
@@ -114,12 +172,21 @@ export default function AccountPage() {
       </div>
 
       {/* Official Customer Login / Register Form */}
-      {!currentUser ? (
+      {authLoading ? (
+        <div className="mx-auto mt-12 flex max-w-md items-center justify-center gap-2 py-12 text-sm text-zinc-500">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>{locale === "fr" ? "Vérification de votre session..." : "Checking session..."}</span>
+        </div>
+      ) : !currentUser ? (
         <div className="card-surface mx-auto mt-8 max-w-md p-6 sm:p-8">
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-zinc-100 p-1">
             <button
               type="button"
-              onClick={() => setAuthMode("login")}
+              onClick={() => {
+                setAuthMode("login");
+                setAuthError("");
+                setAuthSuccess("");
+              }}
               className={`rounded-lg py-2 text-xs font-bold transition ${
                 authMode === "login" ? "bg-white text-zinc-950 shadow-xs" : "text-zinc-600"
               }`}
@@ -128,7 +195,11 @@ export default function AccountPage() {
             </button>
             <button
               type="button"
-              onClick={() => setAuthMode("register")}
+              onClick={() => {
+                setAuthMode("register");
+                setAuthError("");
+                setAuthSuccess("");
+              }}
               className={`rounded-lg py-2 text-xs font-bold transition ${
                 authMode === "register" ? "bg-white text-zinc-950 shadow-xs" : "text-zinc-600"
               }`}
@@ -137,21 +208,49 @@ export default function AccountPage() {
             </button>
           </div>
 
+          {authError && (
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          {authSuccess && (
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emeraldBrand-700/25 bg-emeraldBrand-100/70 p-3 text-xs font-medium text-emeraldBrand-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{authSuccess}</span>
+            </div>
+          )}
+
           <form onSubmit={handleCustomerAuth} className="mt-5 space-y-4">
             {authMode === "register" && (
-              <div>
-                <label className="text-xs font-bold text-zinc-800">
-                  {locale === "fr" ? "Nom complet *" : "Full name *"}
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={fullNameInput}
-                  onChange={(e) => setFullNameInput(e.target.value)}
-                  placeholder="Amina Banda"
-                  className="input-field mt-1"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="text-xs font-bold text-zinc-800">
+                    {locale === "fr" ? "Nom complet *" : "Full name *"}
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={fullNameInput}
+                    onChange={(e) => setFullNameInput(e.target.value)}
+                    placeholder="Amina Banda"
+                    className="input-field mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-800">
+                    {locale === "fr" ? "Téléphone (optionnel)" : "Phone (optional)"}
+                  </label>
+                  <input
+                    type="tel"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="+229 01 97 00 00 00"
+                    className="input-field mt-1"
+                  />
+                </div>
+              </>
             )}
 
             <div>
@@ -166,30 +265,70 @@ export default function AccountPage() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-zinc-800">
-                {locale === "fr" ? "Mot de passe *" : "Password *"}
-              </label>
-              <input
-                required
-                minLength={6}
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="••••••••"
-                className="input-field mt-1"
-              />
-            </div>
+            {authMode !== "reset" && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-zinc-800">
+                    {locale === "fr" ? "Mot de passe *" : "Password *"}
+                  </label>
+                  {authMode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("reset");
+                        setAuthError("");
+                        setAuthSuccess("");
+                      }}
+                      className="text-[11px] font-semibold text-copper-700 hover:underline"
+                    >
+                      {locale === "fr" ? "Mot de passe oublié ?" : "Forgot password?"}
+                    </button>
+                  )}
+                </div>
+                <input
+                  required
+                  minLength={6}
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••"
+                  className="input-field mt-1"
+                />
+              </div>
+            )}
 
-            <button type="submit" className="btn-primary w-full uppercase tracking-wider">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-primary w-full uppercase tracking-wider disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {authMode === "login"
                 ? locale === "fr"
                   ? "Se connecter"
                   : "Sign In"
+                : authMode === "register"
+                ? locale === "fr"
+                  ? "Créer mon compte"
+                  : "Create Account"
                 : locale === "fr"
-                ? "Créer mon compte"
-                : "Create Account"}
+                ? "Envoyer le lien de réinitialisation"
+                : "Send reset link"}
             </button>
+
+            {authMode === "reset" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError("");
+                  setAuthSuccess("");
+                }}
+                className="w-full text-center text-xs font-semibold text-zinc-500 hover:text-zinc-900"
+              >
+                {locale === "fr" ? "Retour à la connexion" : "Back to sign in"}
+              </button>
+            )}
           </form>
         </div>
       ) : (
@@ -208,8 +347,8 @@ export default function AccountPage() {
               </div>
             </div>
 
-            <div className="mt-4 inline-flex rounded-full bg-copper-100 px-3 py-1 text-xs font-semibold uppercase text-copper-700">
-              Rôle : {currentUser.role}
+            <div className="mt-4 inline-flex rounded-full bg-copper-100 px-3 py-1 text-xs font-semibold text-copper-700">
+              {locale === "fr" ? "Membre ZAMBIA STORE" : "ZAMBIA STORE Member"}
             </div>
 
             {currentUser.addresses.length > 0 && (
