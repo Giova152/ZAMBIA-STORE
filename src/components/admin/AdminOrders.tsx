@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ShoppingCart, Search, Filter, Package, Truck, ShieldCheck } from "lucide-react";
-import { formatPrice, formatDate, getOrderStatusLabel } from "@/lib/format";
+import Link from "next/link";
+import { Search, ExternalLink } from "lucide-react";
+import { formatPrice, formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 interface OrderRow {
   id: string;
   reference: string;
+  trackingToken: string;
   customerName: string;
   customerEmail: string;
   totalCents: number;
@@ -15,6 +17,7 @@ interface OrderRow {
   createdAt: string;
   itemsCount: number;
   paymentMethod: string;
+  paymentRef?: string;
 }
 
 const STATUS_OPTIONS = [
@@ -44,6 +47,7 @@ export function AdminOrders() {
           (json.orders || []).map((o: any) => ({
             id: o.id,
             reference: o.reference,
+            trackingToken: o.trackingToken || "",
             customerName: o.customerName,
             customerEmail: o.customerEmail,
             totalCents: o.totalCents,
@@ -51,6 +55,7 @@ export function AdminOrders() {
             createdAt: o.createdAt,
             itemsCount: o.items?.length ?? 0,
             paymentMethod: o.paymentMethod ?? "—",
+            paymentRef: o.paymentRef,
           }))
         );
       }
@@ -210,12 +215,18 @@ export function AdminOrders() {
                     </select>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      className="text-xs font-semibold text-copper-600 hover:underline"
-                    >
-                      Voir le reçu
-                    </button>
+                    {o.trackingToken ? (
+                      <Link
+                        href={`/confirmation/${encodeURIComponent(o.trackingToken)}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 transition hover:border-zinc-950 hover:text-zinc-950"
+                      >
+                        <span>Voir le reçu</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-zinc-400">—</span>
+                    )}
                   </td>
                 </tr>
               ))
