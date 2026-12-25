@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Scissors,
   ShieldCheck,
-  Star,
   Trash2,
   Truck,
 } from "lucide-react";
@@ -115,9 +114,8 @@ export default function HomePage() {
 
         <div className="relative mx-auto flex min-h-[430px] max-w-7xl items-end px-4 pb-14 pt-12 sm:min-h-0 sm:items-center sm:px-6 sm:py-24 lg:py-28">
           <div className="w-full max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white backdrop-blur-md sm:text-[11px]">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              4.9/5 • {locale === "fr" ? settings.heroBadgeFr : t.hero.badge}
+            <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white backdrop-blur-md sm:text-[11px]">
+              {locale === "fr" ? settings.heroBadgeFr : t.hero.badge}
             </div>
 
             <h1 className="mt-4 font-display text-3xl font-bold uppercase leading-[1.05] tracking-tight sm:mt-5 sm:text-5xl lg:text-6xl">
