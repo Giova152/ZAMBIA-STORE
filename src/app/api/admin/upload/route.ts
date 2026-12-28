@@ -13,8 +13,11 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 Mo max
 
 export async function POST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
-  if (!session || session.role !== "admin") {
-    return NextResponse.json({ error: "Accès administrateur requis." }, { status: 403 });
+  if (!session || !["admin", "content_manager"].includes(session.role)) {
+    return NextResponse.json(
+      { error: "Accès administrateur ou gestionnaire de contenu requis." },
+      { status: 403 }
+    );
   }
 
   try {

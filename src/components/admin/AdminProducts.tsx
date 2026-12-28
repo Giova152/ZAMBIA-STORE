@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice, getStyleLabel } from "@/lib/format";
+import { getProductMedia } from "@/lib/product-images";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { ProductCategory } from "@/types/store";
 
 const STYLES: Array<{ id: string; label: string }> = [
   { id: "col_rond", label: "Col rond" },
@@ -42,11 +45,13 @@ interface ProductRow {
   titleEn: string;
   subtitle: string;
   description: string;
-  category: string;
+  category: ProductCategory;
   basePriceCents: number;
   grammageGsm: number;
   status: string;
   featured: boolean;
+  frontImage?: string;
+  backImage?: string;
   variants: Array<{
     id: string;
     sku: string;
@@ -68,6 +73,10 @@ export function AdminProducts() {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editImages, setEditImages] = useState<{ frontImage: string; backImage: string }>({
+    frontImage: "",
+    backImage: "",
+  });
   const [expandedVariantsId, setExpandedVariantsId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -112,11 +121,13 @@ export function AdminProducts() {
           titleEn: p.titleEn || p.title,
           subtitle: p.subtitle,
           description: p.description,
-          category: p.category,
+          category: (p.category || "classique") as ProductCategory,
           basePriceCents: p.basePriceCents,
           grammageGsm: p.grammageGsm,
           status: p.status,
           featured: Boolean(p.featured),
+          frontImage: p.frontImage || undefined,
+          backImage: p.backImage || undefined,
           variants: (p.variants || []).map((v: any) => ({
             id: v.id,
             sku: v.sku,
@@ -222,10 +233,20 @@ export function AdminProducts() {
         status: String(fd.get("status") || product.status),
         featured: fd.get("featured") === "on",
         syncVariantsPrice: fd.get("syncVariantsPrice") === "on",
+        frontImage: editImages.frontImage || "",
+        backImage: editImages.backImage || "",
       },
       `Produit "${product.title}" mis à jour.`
     );
     if (ok) setEditingId(null);
+  };
+
+  const startEditing = (product: ProductRow) => {
+    setEditImages({
+      frontImage: product.frontImage || "",
+      backImage: product.backImage || "",
+    });
+    setEditingId(product.id);
   };
 
   const handleDelete = async (product: ProductRow) => {
@@ -410,7 +431,23 @@ export function AdminProducts() {
               className="input-field"
             />
           </div>
-          <div className="lg:col-span-2 flex items-end">
+          <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+            <ImageUploadField
+              label="Photo Face (produit)"
+              value={newProd.frontImage}
+              onChange={(url) => setNewProd({ ...newProd, frontImage: url })}
+              aspectClassName="aspect-[4/5] max-h-64"
+              onError={(msg) => toast.error(msg)}
+            />
+            <ImageUploadField
+              label="Photo Dos (produit)"
+              value={newProd.backImage}
+              onChange={(url) => setNewProd({ ...newProd, backImage: url })}
+              aspectClassName="aspect-[4/5] max-h-64"
+              onError={(msg) => toast.error(msg)}
+            />
+          </div>
+          <div className="lg:col-span-4 flex items-end">
             <button
               type="submit"
               disabled={creating}
@@ -439,13 +476,21 @@ export function AdminProducts() {
             return (
               <div key={p.id} className="card-surface p-4 sm:p-5">
                 <div className="mb-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div>
-                    <h3 className="font-display font-bold text-base text-zinc-950">
-                      {p.title}
-                    </h3>
-                    <p className="text-xs text-zinc-600">
-                      {p.category.toUpperCase()} • {p.grammageGsm} g/m² • {p.variants.length} variante(s)
-                    </p>
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getProductMedia(p).front}
+                      alt={p.title}
+                      className="h-14 w-12 shrink-0 rounded-lg border border-zinc-200 object-cover"
+                    />
+                    <div>
+                      <h3 className="font-display font-bold text-base text-zinc-950">
+                        {p.title}
+                      </h3>
+                      <p className="text-xs text-zinc-600">
+                        {p.category.toUpperCase()} • {p.grammageGsm} g/m² • {p.variants.length} variante(s)
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span
@@ -472,6 +517,26 @@ export function AdminProducts() {
                     onSubmit={(e) => handleUpdate(e, p)}
                     className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
                   >
+                    <div className="grid gap-3 sm:grid-cols-2 max-w-xl">
+                      <ImageUploadField
+                        label="Photo Face"
+                        value={editImages.frontImage}
+                        onChange={(url) =>
+                          setEditImages((prev) => ({ ...prev, frontImage: url }))
+                        }
+                        aspectClassName="aspect-[4/5] max-h-56"
+                        onError={(msg) => toast.error(msg)}
+                      />
+                      <ImageUploadField
+                        label="Photo Dos"
+                        value={editImages.backImage}
+                        onChange={(url) =>
+                          setEditImages((prev) => ({ ...prev, backImage: url }))
+                        }
+                        aspectClassName="aspect-[4/5] max-h-56"
+                        onError={(msg) => toast.error(msg)}
+                      />
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <div>
                         <label className="text-[11px] font-bold text-zinc-700 block mb-1">
@@ -563,7 +628,7 @@ export function AdminProducts() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setEditingId(p.id)}
+                        onClick={() => startEditing(p)}
                         className="btn-secondary min-h-0 px-3 py-1.5 text-xs"
                       >
                         <Edit3 className="h-3.5 w-3.5 mr-1" />

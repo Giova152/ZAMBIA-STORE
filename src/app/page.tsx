@@ -206,7 +206,7 @@ export default function HomePage() {
               className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F4F5]"
             >
               <img
-                src={cat.img}
+                src={settings.categoryImages?.[cat.id] || cat.img}
                 alt={locale === "fr" ? cat.labelFr : cat.labelEn}
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
               />
@@ -344,7 +344,8 @@ export default function HomePage() {
                 entretien: "/images/tee-copper-classic.jpg",
                 atelier: "/images/polo-atelier-navy.jpg",
               };
-              const coverSrc = coverMap[post.category] || "/images/hero-zambia.jpg";
+              const coverSrc =
+                post.coverImage || coverMap[post.category] || "/images/hero-zambia.jpg";
               return (
                 <Link
                   key={post.id}

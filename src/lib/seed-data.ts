@@ -35,6 +35,12 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   socialTiktok: "https://tiktok.com",
   socialWhatsapp: "https://wa.me/2290100000000",
   socialX: "",
+  categoryImages: {
+    classique: "/images/tee-lusaka-black.jpg",
+    oversize: "/images/tee-kafue-emerald.jpg",
+    polo: "/images/polo-atelier-navy.jpg",
+    capsule: "/images/tee-copper-classic.jpg",
+  },
 };
 
 const INITIAL_COLORS: StoreColor[] = [

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { Product, SocialQueueItem } from "@/types/store";
 
 interface BlogPostRow {
@@ -25,6 +26,7 @@ interface BlogPostRow {
   category: "classique" | "oversize" | "entretien" | "atelier";
   published: boolean;
   readingTimeMin: number;
+  coverImage?: string;
 }
 
 export function AdminContent() {
@@ -49,6 +51,7 @@ export function AdminContent() {
     contentEn: "",
     category: "classique" as BlogPostRow["category"],
     published: true,
+    coverImage: "",
   });
 
   // Édition rapide
@@ -77,6 +80,7 @@ export function AdminContent() {
           category: (p.category || "classique") as BlogPostRow["category"],
           published: Boolean(p.published),
           readingTimeMin: Number(p.readingTimeMin ?? 3),
+          coverImage: p.coverImage ? String(p.coverImage) : undefined,
         }));
         setPosts(mappedPosts);
         const prods: Product[] = json.products || [];
@@ -125,6 +129,7 @@ export function AdminContent() {
           contentEn: (newPost.contentEn.trim() || newPost.contentFr.trim()),
           category: newPost.category,
           published: newPost.published,
+          coverImage: newPost.coverImage || undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -141,6 +146,7 @@ export function AdminContent() {
           contentEn: "",
           category: "classique",
           published: true,
+          coverImage: "",
         });
         toast.success("Nouvel article créé et enregistré.");
       } else {
@@ -195,6 +201,7 @@ export function AdminContent() {
           titleFr: editingPost.titleFr,
           excerptFr: editingPost.excerptFr,
           published: editingPost.published,
+          coverImage: editingPost.coverImage || "",
         }),
       });
       if (res.ok) {
@@ -380,6 +387,15 @@ export function AdminContent() {
                 className="input-field min-h-[110px]"
               />
             </div>
+            <div className="sm:col-span-2 max-w-sm">
+              <ImageUploadField
+                label="Photo de couverture de l'article"
+                value={newPost.coverImage}
+                onChange={(url) => setNewPost({ ...newPost, coverImage: url })}
+                aspectClassName="aspect-[16/10] max-h-56"
+                onError={(msg) => toast.error(msg)}
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -416,6 +432,16 @@ export function AdminContent() {
               key={p.id}
               className="flex flex-col rounded-xl border border-zinc-200/90 bg-white p-5"
             >
+              {p.coverImage && (
+                <div className="relative mb-3 aspect-[16/10] overflow-hidden rounded-lg bg-zinc-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.coverImage}
+                    alt={p.titleFr}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -509,6 +535,13 @@ export function AdminContent() {
                 className="input-field min-h-[84px]"
               />
             </div>
+            <ImageUploadField
+              label="Photo de couverture de l'article"
+              value={editingPost.coverImage || ""}
+              onChange={(url) => setEditingPost({ ...editingPost, coverImage: url })}
+              aspectClassName="aspect-[16/10] max-h-52"
+              onError={(msg) => toast.error(msg)}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"

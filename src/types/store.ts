@@ -195,6 +195,7 @@ export interface BlogPost {
   category: "classique" | "oversize" | "entretien" | "atelier";
   published: boolean;
   coverAccent: string;
+  coverImage?: string;
   readingTimeMin: number;
   createdAt: string;
   fr: {
@@ -279,6 +280,7 @@ export interface StoreSettings {
   socialTiktok?: string;
   socialWhatsapp?: string;
   socialX?: string;
+  categoryImages?: Partial<Record<ProductCategory, string>>;
 }
 
 export type ReviewStatus = "pending" | "published" | "hidden";

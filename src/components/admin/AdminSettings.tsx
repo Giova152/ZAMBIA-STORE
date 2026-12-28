@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  Image as ImageIcon,
   Loader2,
   Plus,
   Save,
@@ -15,9 +16,37 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
-import { StoreSettings } from "@/types/store";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { ProductCategory, StoreSettings } from "@/types/store";
 
-type SettingsTab = "livraison" | "promo" | "general" | "paiement";
+type SettingsTab = "livraison" | "promo" | "general" | "categories" | "paiement";
+
+const CATEGORY_IMAGE_CARDS: Array<{
+  id: ProductCategory;
+  label: string;
+  fallback: string;
+}> = [
+  {
+    id: "classique",
+    label: "Tee-shirts Classiques",
+    fallback: "/images/tee-lusaka-black.jpg",
+  },
+  {
+    id: "oversize",
+    label: "Oversize Heavy 260g",
+    fallback: "/images/tee-kafue-emerald.jpg",
+  },
+  {
+    id: "polo",
+    label: "Polos Atelier",
+    fallback: "/images/polo-atelier-navy.jpg",
+  },
+  {
+    id: "capsule",
+    label: "Éditions Capsule",
+    fallback: "/images/tee-copper-classic.jpg",
+  },
+];
 
 export function AdminSettings() {
   const { refreshCatalog } = useStore();
@@ -123,6 +152,29 @@ export function AdminSettings() {
     await persistSettings(next, `Statut du code ${code} mis à jour.`);
   };
 
+  const handleCategoryImageChange = async (category: ProductCategory, url: string) => {
+    const fallback =
+      CATEGORY_IMAGE_CARDS.find((c) => c.id === category)?.fallback ||
+      DEFAULT_STORE_SETTINGS.categoryImages?.[category] ||
+      "";
+    const nextCategoryImages = {
+      ...DEFAULT_STORE_SETTINGS.categoryImages,
+      ...settings.categoryImages,
+      [category]: url || fallback,
+    };
+    const nextSettings: StoreSettings = {
+      ...settings,
+      categoryImages: nextCategoryImages,
+    };
+    setSettings(nextSettings);
+    await persistSettings(
+      nextSettings,
+      url
+        ? `Image de la catégorie « ${CATEGORY_IMAGE_CARDS.find((c) => c.id === category)?.label} » mise à jour.`
+        : "Image de catégorie réinitialisée par défaut."
+    );
+  };
+
   const handleDeletePromo = async (code: string) => {
     const next: StoreSettings = {
       ...settings,
@@ -144,6 +196,7 @@ export function AdminSettings() {
     { id: "livraison", label: "Livraison & Tarifs", icon: Truck },
     { id: "promo", label: `Codes promo (${settings.promoCodes.length})`, icon: Tag },
     { id: "general", label: "Général & Vitrine", icon: Settings },
+    { id: "categories", label: "Images catégories", icon: ImageIcon },
     { id: "paiement", label: "Virement bancaire", icon: Building2 },
   ];
 
@@ -609,6 +662,34 @@ export function AdminSettings() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* 3bis. IMAGES DES CATÉGORIES */}
+      {activeSection === "categories" && (
+        <div className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6 space-y-5">
+          <div>
+            <h3 className="text-sm font-bold text-zinc-950">
+              Visuels des catégories (page d&apos;accueil)
+            </h3>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Chaque image s&apos;affiche dans la grille « Collections » de l&apos;accueil.
+              Retirez une image pour revenir au visuel par défaut.
+            </p>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {CATEGORY_IMAGE_CARDS.map((cat) => (
+              <ImageUploadField
+                key={cat.id}
+                label={cat.label}
+                value={settings.categoryImages?.[cat.id] || cat.fallback}
+                onChange={(url) => handleCategoryImageChange(cat.id, url)}
+                aspectClassName="aspect-[4/5]"
+                disabled={saving}
+                onError={(msg) => setFeedback({ type: "err", text: msg })}
+              />
+            ))}
+          </div>
         </div>
       )}
 

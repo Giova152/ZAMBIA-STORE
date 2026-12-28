@@ -28,6 +28,13 @@ export default function BlogArticlePage() {
   }
 
   const content = locale === "fr" ? post.fr : post.en;
+  const coverMap: Record<string, string> = {
+    classique: "/images/tee-lusaka-black.jpg",
+    oversize: "/images/tee-kafue-emerald.jpg",
+    entretien: "/images/tee-copper-classic.jpg",
+    atelier: "/images/polo-atelier-navy.jpg",
+  };
+  const coverSrc = post.coverImage || coverMap[post.category] || "/images/hero-zambia.jpg";
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -55,6 +62,15 @@ export default function BlogArticlePage() {
         {content.title}
       </h1>
       <p className="mt-3 text-base font-medium text-obsidian-700/85">{content.excerpt}</p>
+
+      <div className="mt-6 aspect-[16/9] overflow-hidden rounded-2xl bg-[#F4F4F5] ring-1 ring-black/5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={coverSrc}
+          alt={content.title}
+          className="h-full w-full object-cover object-center"
+        />
+      </div>
 
       <div className="card-surface mt-8 space-y-5 p-6 text-sm leading-relaxed text-obsidian-800 sm:p-8">
         {content.content.map((para, idx) => (

@@ -225,6 +225,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     contentEn: z.string().min(20).max(4000),
     category: z.enum(["classique", "oversize", "entretien", "atelier"]),
     published: z.boolean(),
+    coverImage: z.string().max(400).optional(),
   }),
   z.object({
     action: z.literal("update_post"),
@@ -232,6 +233,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     published: z.boolean().optional(),
     titleFr: z.string().min(2).max(160).optional(),
     excerptFr: z.string().min(2).max(320).optional(),
+    coverImage: z.string().max(400).optional(),
   }),
   z.object({
     action: z.literal("delete_post"),
@@ -266,6 +268,14 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     socialTiktok: z.string().max(240).optional(),
     socialWhatsapp: z.string().max(240).optional(),
     socialX: z.string().max(240).optional(),
+    categoryImages: z
+      .object({
+        classique: z.string().max(400).optional(),
+        oversize: z.string().max(400).optional(),
+        polo: z.string().max(400).optional(),
+        capsule: z.string().max(400).optional(),
+      })
+      .optional(),
     promoCodes: z
       .array(
         z.object({
@@ -407,8 +417,12 @@ export async function POST(req: NextRequest) {
         prod.grammageGsm = input.grammageGsm;
         prod.status = input.status;
         if (typeof input.featured === "boolean") prod.featured = input.featured;
-        if (input.frontImage) prod.frontImage = input.frontImage;
-        if (input.backImage) prod.backImage = input.backImage;
+        if (typeof input.frontImage === "string") {
+          prod.frontImage = input.frontImage.trim() || undefined;
+        }
+        if (typeof input.backImage === "string") {
+          prod.backImage = input.backImage.trim() || undefined;
+        }
 
         if (input.syncVariantsPrice && priceDelta !== 0) {
           for (const v of store.variants) {
@@ -713,6 +727,7 @@ export async function POST(req: NextRequest) {
           category: input.category,
           published: input.published,
           coverAccent: "#C86D3B",
+          coverImage: input.coverImage?.trim() || undefined,
           readingTimeMin: Math.max(2, Math.round(input.contentFr.length / 450)),
           createdAt: now,
           fr: {
@@ -744,6 +759,9 @@ export async function POST(req: NextRequest) {
         if (typeof input.published === "boolean") post.published = input.published;
         if (input.titleFr) post.fr.title = input.titleFr.trim();
         if (input.excerptFr) post.fr.excerpt = input.excerptFr.trim();
+        if (typeof input.coverImage === "string") {
+          post.coverImage = input.coverImage.trim() || undefined;
+        }
         appendAuditLog(store, {
           actorEmail: actor.email,
           action: "post.updated",
@@ -818,6 +836,24 @@ export async function POST(req: NextRequest) {
           socialTiktok: input.socialTiktok?.trim() || "",
           socialWhatsapp: input.socialWhatsapp?.trim() || "",
           socialX: input.socialX?.trim() || "",
+          categoryImages: {
+            classique:
+              input.categoryImages?.classique !== undefined
+                ? input.categoryImages.classique.trim() || "/images/tee-lusaka-black.jpg"
+                : store.settings.categoryImages?.classique || "/images/tee-lusaka-black.jpg",
+            oversize:
+              input.categoryImages?.oversize !== undefined
+                ? input.categoryImages.oversize.trim() || "/images/tee-kafue-emerald.jpg"
+                : store.settings.categoryImages?.oversize || "/images/tee-kafue-emerald.jpg",
+            polo:
+              input.categoryImages?.polo !== undefined
+                ? input.categoryImages.polo.trim() || "/images/polo-atelier-navy.jpg"
+                : store.settings.categoryImages?.polo || "/images/polo-atelier-navy.jpg",
+            capsule:
+              input.categoryImages?.capsule !== undefined
+                ? input.categoryImages.capsule.trim() || "/images/tee-copper-classic.jpg"
+                : store.settings.categoryImages?.capsule || "/images/tee-copper-classic.jpg",
+          },
           promoCodes: input.promoCodes.map((p) => ({
             code: p.code.trim().toUpperCase(),
             discountPercent: p.discountPercent,

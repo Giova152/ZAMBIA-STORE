@@ -60,8 +60,23 @@ export default function BlogPage() {
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         {filtered.map((post) => {
           const content = locale === "fr" ? post.fr : post.en;
+          const coverMap: Record<string, string> = {
+            classique: "/images/tee-lusaka-black.jpg",
+            oversize: "/images/tee-kafue-emerald.jpg",
+            entretien: "/images/tee-copper-classic.jpg",
+            atelier: "/images/polo-atelier-navy.jpg",
+          };
+          const coverSrc = post.coverImage || coverMap[post.category] || "/images/hero-zambia.jpg";
           return (
             <article key={post.id} className="card-surface flex flex-col p-6">
+              <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-xl bg-[#F4F4F5] ring-1 ring-black/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={coverSrc}
+                  alt={content.title}
+                  className="h-full w-full object-cover object-center transition duration-500 hover:scale-105"
+                />
+              </div>
               <div className="flex items-center justify-between text-xs">
                 <span
                   className="rounded-full px-2.5 py-0.5 font-semibold uppercase text-white"
