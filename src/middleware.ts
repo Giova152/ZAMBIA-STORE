@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/security";
+import { buildContentSecurityPolicy } from "@/lib/csp";
 
 const ADMIN_COOKIE_NAME = "zmb_admin_session";
 const LOCALE_COOKIE_NAME = "zmb_locale";
@@ -94,18 +95,7 @@ export function middleware(req: NextRequest) {
   );
   res.headers.set("X-XSS-Protection", "1; mode=block");
   res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  res.headers.set(
-    "Content-Security-Policy",
-    "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://www.google.com; " +
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "img-src 'self' data: https:; " +
-    "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; " +
-    "connect-src 'self' https://api.stripe.com https://api.supabase.co; " +
-    "frame-src https://js.stripe.com https://hooks.stripe.com; " +
-    "base-uri 'self'; " +
-    "form-action 'self';"
-  );
+  res.headers.set("Content-Security-Policy", buildContentSecurityPolicy());
 
   // ================================================================
   // 4. DÉTECTION LANGUE
