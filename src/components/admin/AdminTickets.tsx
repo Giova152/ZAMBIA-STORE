@@ -1,8 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { MessageSquare, Search, Clock, CheckCircle2, X } from "lucide-react";
+import { MessageSquare, Search, Send, X, Loader2 } from "lucide-react";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
+
+interface TicketMessageRow {
+  id: string;
+  senderRole: "client" | "admin";
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
 
 interface TicketRow {
   id: string;
@@ -12,7 +20,9 @@ interface TicketRow {
   subject: string;
   status: string;
   createdAt: string;
+  orderReference?: string;
   messageCount: number;
+  messages: TicketMessageRow[];
 }
 
 const STATUS_OPTIONS = [
@@ -28,6 +38,10 @@ export function AdminTickets() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
 
   const fetchTickets = useCallback(async () => {
     setLoading(true);
@@ -44,7 +58,17 @@ export function AdminTickets() {
             subject: String(t.subject || ""),
             status: String(t.status || "nouveau"),
             createdAt: String(t.createdAt || ""),
+            orderReference: t.orderReference ? String(t.orderReference) : undefined,
             messageCount: Array.isArray(t.messages) ? t.messages.length : 0,
+            messages: Array.isArray(t.messages)
+              ? t.messages.map((m: any) => ({
+                  id: String(m.id || ""),
+                  senderRole: m.senderRole === "admin" ? "admin" : "client",
+                  senderName: String(m.senderName || (m.senderRole === "admin" ? "Équipe SAV" : "Client")),
+                  body: String(m.body || ""),
+                  createdAt: String(m.createdAt || ""),
+                }))
+              : [],
           }))
         );
       }
@@ -69,7 +93,20 @@ export function AdminTickets() {
     return matchQuery && matchStatus;
   });
 
+  useEffect(() => {
+    if (!selectedTicketId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !sending) {
+        setSelectedTicketId(null);
+        setReplyBody("");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectedTicketId, sending]);
+
   const handleStatusChange = async (ticket: TicketRow, newStatus: string) => {
+    setStatusBusyId(ticket.id);
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
@@ -89,8 +126,60 @@ export function AdminTickets() {
       }
     } catch {
       toast.error("Erreur réseau.");
+    } finally {
+      setStatusBusyId(null);
     }
   };
+
+  const openReplyModal = (ticket: TicketRow) => {
+    setSelectedTicketId(ticket.id);
+    setReplyBody("");
+  };
+
+  const closeReplyModal = () => {
+    if (sending) return;
+    setSelectedTicketId(null);
+    setReplyBody("");
+  };
+
+  const submitReply = async () => {
+    if (!selectedTicket) return;
+    const body = replyBody.trim();
+    if (body.length < 5) {
+      toast.error("Veuillez rédiger une réponse (5 caractères minimum).");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reply_ticket",
+          ticketId: selectedTicket.id,
+          status: "reponse_envoyee",
+          replyBody: body,
+        }),
+      });
+      if (res.ok) {
+        await fetchTickets();
+        setSelectedTicketId(null);
+        setReplyBody("");
+        toast.success(`Réponse envoyée au client pour le ticket ${selectedTicket.number}.`);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        toast.error(json.error || "Impossible d'envoyer la réponse.");
+      }
+    } catch {
+      toast.error("Erreur réseau.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const selectedTicket = selectedTicketId
+    ? tickets.find((t) => t.id === selectedTicketId) || null
+    : null;
 
   const statusConfig: Record<string, { label: string; className: string }> = {
     nouveau: { label: "Nouveau", className: "text-zinc-700 bg-zinc-100" },
@@ -201,8 +290,9 @@ export function AdminTickets() {
                     <td className="px-4 py-3">
                       <select
                         value={t.status}
+                        disabled={statusBusyId === t.id}
                         onChange={(e) => handleStatusChange(t, e.target.value)}
-                        className="text-xs rounded border border-zinc-300 px-2 py-1 bg-white focus:outline-none"
+                        className="text-xs rounded border border-zinc-300 px-2 py-1 bg-white focus:outline-none disabled:opacity-50"
                       >
                         {STATUS_OPTIONS.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -214,8 +304,10 @@ export function AdminTickets() {
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
-                        className="text-xs font-semibold text-copper-600 hover:underline"
+                        onClick={() => openReplyModal(t)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-800"
                       >
+                        <MessageSquare className="h-3.5 w-3.5" />
                         Répondre
                       </button>
                     </td>
@@ -226,6 +318,135 @@ export function AdminTickets() {
           </tbody>
         </table>
       </div>
+
+      {/* Modale de conversation & réponse SAV */}
+      {selectedTicket && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Répondre au ticket ${selectedTicket.number}`}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeReplyModal();
+          }}
+        >
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl">
+            {/* En-tête */}
+            <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-copper-600">
+                  Ticket {selectedTicket.number}
+                </p>
+                <h3 className="mt-0.5 font-display text-base font-bold text-zinc-950">
+                  {selectedTicket.subject}
+                </h3>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {selectedTicket.customerName} · {selectedTicket.customerEmail}
+                  {selectedTicket.orderReference
+                    ? ` · Commande ${selectedTicket.orderReference}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeReplyModal}
+                disabled={sending}
+                aria-label="Fermer"
+                className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 transition hover:bg-zinc-100 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Conversation */}
+            <div className="flex-1 space-y-3 overflow-y-auto bg-zinc-50 px-6 py-4">
+              {selectedTicket.messages.length === 0 ? (
+                <p className="py-6 text-center text-xs text-zinc-500">
+                  Aucun message dans ce ticket.
+                </p>
+              ) : (
+                selectedTicket.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`flex ${m.senderRole === "admin" ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs shadow-sm ${
+                        m.senderRole === "admin"
+                          ? "bg-zinc-950 text-white"
+                          : "border border-zinc-200 bg-white text-zinc-800"
+                      }`}
+                    >
+                      <p
+                        className={`mb-1 text-[10px] font-semibold ${
+                          m.senderRole === "admin" ? "text-zinc-300" : "text-zinc-500"
+                        }`}
+                      >
+                        {m.senderName}
+                        {m.createdAt
+                          ? ` · ${new Date(m.createdAt).toLocaleString("fr-FR", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}`
+                          : ""}
+                      </p>
+                      <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Réponse */}
+            <div className="border-t border-zinc-200 px-6 py-4">
+              <label
+                htmlFor={`reply-${selectedTicket.id}`}
+                className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-zinc-500"
+              >
+                Votre réponse (envoyée par e-mail au client)
+              </label>
+              <textarea
+                id={`reply-${selectedTicket.id}`}
+                value={replyBody}
+                onChange={(e) => setReplyBody(e.target.value)}
+                rows={4}
+                maxLength={2000}
+                disabled={sending}
+                placeholder="Bonjour, nous avons bien pris en compte votre demande…"
+                className="input-field w-full resize-y text-xs leading-relaxed disabled:opacity-60"
+              />
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="text-[10px] text-zinc-400">
+                  {replyBody.length}/2000
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeReplyModal}
+                    disabled={sending}
+                    className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-50"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submitReply}
+                    disabled={sending || replyBody.trim().length < 5}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-copper-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-copper-700 disabled:opacity-50"
+                  >
+                    {sending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    {sending ? "Envoi…" : "Envoyer la réponse"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
