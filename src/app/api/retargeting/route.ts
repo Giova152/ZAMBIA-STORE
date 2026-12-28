@@ -29,15 +29,44 @@ export async function POST(req: NextRequest) {
       ).toFixed(2)} €) : ${parsed.data.itemsSummary}`,
     });
     await writeStoreAsync(store);
-    await sendCartReminderEmail(
+    const origin =
+      process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+      req.headers.get("origin") ||
+      req.nextUrl.origin;
+
+    const emailResult = await sendCartReminderEmail(
       parsed.data.email,
       parsed.data.itemsSummary,
       parsed.data.subtotalCents,
-      store.settings.retargetingPromoCode || "ZAMBIA10"
-    ).catch((err) => console.error("[Email] Erreur relance panier:", err));
+      store.settings.retargetingPromoCode || "ZAMBIA10",
+      origin
+    ).catch((err) => {
+      console.error("[Email] Erreur relance panier:", err);
+      return {
+        ok: false,
+        code: "email_network_error" as const,
+        error: "Impossible d'envoyer l'e-mail de rappel. Réessayez dans quelques instants.",
+      };
+    });
 
-    return NextResponse.json({ saved: true }, { status: 201 });
+    if (!emailResult.ok) {
+      const status = emailResult.code === "email_not_configured" ? 503 : 502;
+      return NextResponse.json(
+        {
+          saved: true,
+          emailSent: false,
+          code: emailResult.code,
+          error: emailResult.error || "L'envoi de l'e-mail de rappel a échoué.",
+        },
+        { status }
+      );
+    }
+
+    return NextResponse.json({ saved: true, emailSent: true }, { status: 201 });
   } catch {
-    return NextResponse.json({ error: "Erreur serveur." }, { status: 500 });
+    return NextResponse.json(
+      { emailSent: false, error: "Erreur serveur. Veuillez réessayer." },
+      { status: 500 }
+    );
   }
 }

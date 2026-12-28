@@ -8,17 +8,77 @@ interface SendEmailParams {
   replyTo?: string;
 }
 
+export type EmailErrorCode =
+  | "email_not_configured"
+  | "email_provider_error"
+  | "email_network_error";
+
+export interface EmailSendResult {
+  ok: boolean;
+  code?: EmailErrorCode;
+  error?: string;
+}
+
+function getSiteUrl(override?: string): string {
+  const candidate =
+    override?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : "") ||
+    "https://zambia-store-one.vercel.app";
+  return candidate.replace(/\/+$/, "");
+}
+
+function describeResendFailure(status: number, rawBody: string): string {
+  let providerMessage = "";
+  try {
+    const parsed = JSON.parse(rawBody) as { message?: string; error?: string };
+    providerMessage = parsed.message || parsed.error || "";
+  } catch {
+    // Réponse non JSON
+  }
+  const lower = `${providerMessage} ${rawBody}`.toLowerCase();
+
+  if (status === 401 || status === 403) {
+    return "Clé API Resend invalide ou non autorisée.";
+  }
+  if (lower.includes("testing emails") || lower.includes("onboarding@resend.dev")) {
+    return "Avec l'adresse de test Resend, l'envoi n'est autorisé que vers l'e-mail du compte. Vérifiez un domaine et configurez EMAIL_FROM.";
+  }
+  if (
+    lower.includes("not verified") ||
+    (lower.includes("domain") && lower.includes("verify"))
+  ) {
+    return "Le domaine expéditeur n'est pas vérifié dans Resend.";
+  }
+  if (lower.includes("rate limit") || status === 429) {
+    return "Limite d'envoi Resend atteinte. Réessayez dans quelques instants.";
+  }
+  if (lower.includes("from") && (lower.includes("invalid") || lower.includes("validation"))) {
+    return "Adresse expéditeur invalide. Configurez EMAIL_FROM avec un domaine vérifié dans Resend.";
+  }
+  return "L'envoi de l'e-mail a échoué. Vérifiez la configuration Resend.";
+}
+
 /**
  * Envoi d'e-mails transactionnels via Resend REST API.
  * S'active automatiquement dès que RESEND_API_KEY est présent dans l'environnement.
  */
-export async function sendTransactionalEmail(params: SendEmailParams): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY;
+export async function sendTransactionalEmail(
+  params: SendEmailParams
+): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    return false;
+    return {
+      ok: false,
+      code: "email_not_configured",
+      error: "Service e-mail non configuré : la variable RESEND_API_KEY est manquante.",
+    };
   }
 
-  const from = process.env.EMAIL_FROM || "ZAMBIA STORE <onboarding@resend.dev>";
+  const from = process.env.EMAIL_FROM?.trim() || "ZAMBIA STORE <onboarding@resend.dev>";
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -39,12 +99,20 @@ export async function sendTransactionalEmail(params: SendEmailParams): Promise<b
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       console.error("[Resend] Échec envoi e-mail:", res.status, errText.slice(0, 200));
-      return false;
+      return {
+        ok: false,
+        code: "email_provider_error",
+        error: describeResendFailure(res.status, errText),
+      };
     }
-    return true;
+    return { ok: true };
   } catch (err) {
     console.error("[Resend] Erreur réseau:", err);
-    return false;
+    return {
+      ok: false,
+      code: "email_network_error",
+      error: "Impossible de joindre le service d'e-mail. Réessayez dans quelques instants.",
+    };
   }
 }
 
@@ -71,7 +139,7 @@ export async function sendOrderConfirmationEmails(
   order: Order,
   adminEmail?: string
 ): Promise<void> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://zambia-store.com";
+  const siteUrl = getSiteUrl();
   const trackingUrl = `${siteUrl}/suivi?token=${encodeURIComponent(order.trackingToken)}`;
   const receiptUrl = `${siteUrl}/confirmation/${encodeURIComponent(order.trackingToken)}`;
 
@@ -136,7 +204,7 @@ export async function sendOrderConfirmationEmails(
 }
 
 export async function sendOrderStatusUpdateEmail(order: Order): Promise<void> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://zambia-store.com";
+  const siteUrl = getSiteUrl();
   const trackingUrl = `${siteUrl}/suivi?token=${encodeURIComponent(order.trackingToken)}`;
   const statusLabel = getOrderStatusLabel(order.status, "fr");
 
@@ -184,11 +252,12 @@ export async function sendSupportTicketEmail(
          <p>Notre équipe SAV vient de répondre à votre ticket <strong>${escapeHtml(ticket.ticketNumber)}</strong> :</p>
          <blockquote style="border-left:3px solid #c86d3b;margin:14px 0;padding:8px 14px;background:#fafafa;color:#27272a;">${escapeHtml(replyBody || "")}</blockquote>`;
 
-  return sendTransactionalEmail({
+  const result = await sendTransactionalEmail({
     to: ticket.requesterEmail,
     subject,
     html: wrapEmailLayout(`Service client ${ticket.ticketNumber}`, body),
   });
+  return result.ok;
 }
 
 export async function sendSupportTicketClientReplyEmail(
@@ -212,22 +281,25 @@ export async function sendSupportTicketClientReplyEmail(
     <p style="font-size:12px;color:#71717a;">Retrouvez la conversation complète dans le back-office : Paramètres SAV → /zsadmin?tab=tickets</p>
   `;
 
-  return sendTransactionalEmail({
+  const result = await sendTransactionalEmail({
     to: validRecipients,
     subject: `ZAMBIA STORE SAV — Nouvelle réponse client sur ${ticket.ticketNumber}`,
     html: wrapEmailLayout(`Réponse client ${ticket.ticketNumber}`, body),
     replyTo: ticket.requesterEmail,
   });
+  return result.ok;
 }
 
 export async function sendCartReminderEmail(
   email: string,
   itemsSummary: string,
   subtotalCents: number,
-  promoCode = "ZAMBIA10"
-): Promise<void> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://zambia-store.com";
-  await sendTransactionalEmail({
+  promoCode = "ZAMBIA10",
+  siteUrlOverride?: string
+): Promise<EmailSendResult> {
+  const siteUrl = getSiteUrl(siteUrlOverride);
+  const safePromo = escapeHtml(promoCode);
+  return sendTransactionalEmail({
     to: email,
     subject: `Votre sélection ZAMBIA STORE vous attend (-10 % avec ${promoCode})`,
     html: wrapEmailLayout(
@@ -235,10 +307,10 @@ export async function sendCartReminderEmail(
       `
         <p>Votre sélection vous attend toujours chez <strong>ZAMBIA STORE</strong> :</p>
         <p style="background:#fafafa;padding:12px 14px;border-radius:10px;border:1px solid #e4e4e7;">
-          ${itemsSummary}<br/>
+          ${escapeHtml(itemsSummary)}<br/>
           <strong>Sous-total : ${formatPrice(subtotalCents, "fr")}</strong>
         </p>
-        <p>Profitez de <strong>-10 %</strong> avec le code <strong>${promoCode}</strong> :</p>
+        <p>Profitez de <strong>-10 %</strong> avec le code <strong>${safePromo}</strong> :</p>
         <p style="margin-top:16px;">
           <a href="${siteUrl}/commande?promo=${encodeURIComponent(promoCode)}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Finaliser ma commande</a>
         </p>
