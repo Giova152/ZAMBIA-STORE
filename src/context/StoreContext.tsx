@@ -9,6 +9,7 @@ import {
   Product,
   ProductCategory,
   ProductVariant,
+  ShippingAddress,
   StoreColor,
   StoreSettings,
   StoreUser,
@@ -53,6 +54,7 @@ interface StoreContextValue {
   currentUser: StoreUser | null;
   authLoading: boolean;
   supabaseAuthEnabled: boolean;
+  passwordRecovery: boolean;
   signUpCustomer: (params: {
     fullName: string;
     email: string;
@@ -64,6 +66,14 @@ interface StoreContextValue {
     password: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   resetCustomerPassword: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  updateCustomerPassword: (
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateCustomerProfile: (params: {
+    fullName: string;
+    phone?: string;
+    addresses?: ShippingAddress[];
+  }) => Promise<{ ok: boolean; error?: string }>;
   loginDemoAccount: (role: "client" | "content_manager" | "admin", customEmail?: string, customName?: string) => void;
   logout: () => void;
 }
@@ -138,6 +148,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [preferredCategory, setPreferredCategoryState] = useState<ProductCategory | null>(null);
   const [currentUser, setCurrentUser] = useState<StoreUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const supabaseAuthEnabled = Boolean(getSupabaseBrowserClient());
 
@@ -219,6 +230,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     let mounted = true;
 
+    // Lien de réinitialisation : Supabase renvoie l'utilisateur sur /compte
+    // avec #type=recovery (ou ?type=recovery). On force l'écran nouveau mot de passe.
+    if (typeof window !== "undefined") {
+      const hasRecoveryMarker =
+        /(?:^|[#&?])type=recovery(?:&|$)/.test(
+          `${window.location.search}${window.location.hash}`
+        );
+      if (hasRecoveryMarker) {
+        setPasswordRecovery(true);
+      }
+    }
+
     const mapSupabaseUser = async (sbUser: {
       id: string;
       email?: string;
@@ -234,14 +257,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       let profileName = metaName;
       let profilePhone = metaPhone;
+      let profileAddresses: ShippingAddress[] = [];
       try {
         const { data: prof } = await sb
           .from("profiles")
-          .select("full_name, phone")
+          .select("full_name, phone, addresses")
           .eq("id", sbUser.id)
           .maybeSingle();
         if (prof?.full_name) profileName = prof.full_name;
         if (prof?.phone) profilePhone = prof.phone;
+        if (Array.isArray(prof?.addresses)) {
+          profileAddresses = prof.addresses as ShippingAddress[];
+        }
         if (!prof && sbUser.email) {
           // Crée le profil manquant pour les comptes Auth antérieurs / confirmés par e-mail
           await sb
@@ -268,7 +295,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         email: sbUser.email || "",
         phone: profilePhone,
         role: "client",
-        addresses: [],
+        addresses: profileAddresses,
         createdAt: sbUser.created_at || new Date().toISOString(),
       };
     };
@@ -288,8 +315,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (mounted) setAuthLoading(false);
       });
 
-    const { data: authSub } = sb.auth.onAuthStateChange(async (_event, session) => {
+    const { data: authSub } = sb.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return;
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecovery(true);
+      }
       if (session?.user) {
         const mapped = await mapSupabaseUser(session.user);
         if (mounted) setCurrentUser(mapped);
@@ -585,16 +615,138 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!sb) {
         return {
           ok: false,
-          error: "La réinitialisation par e-mail est active uniquement en production.",
+          error: "La réinitialisation par e-mail nécessite Supabase Auth configuré.",
         };
       }
       const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
         redirectTo: `${window.location.origin}/compte`,
       });
       if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes("rate limit") || msg.includes("too many")) {
+          return {
+            ok: false,
+            error: "Trop de demandes. Réessayez dans quelques minutes.",
+          };
+        }
         return { ok: false, error: error.message };
       }
       return { ok: true };
+    },
+    []
+  );
+
+  const updateCustomerPassword = useCallback(
+    async (newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+      if (newPassword.length < 6) {
+        return { ok: false, error: "Le mot de passe doit contenir au moins 6 caractères." };
+      }
+      const sb = getSupabaseBrowserClient();
+      if (!sb) {
+        return {
+          ok: false,
+          error: "La réinitialisation nécessite Supabase Auth configuré.",
+        };
+      }
+      const { error } = await sb.auth.updateUser({ password: newPassword });
+      if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes("should be different") || msg.includes("same password")) {
+          return {
+            ok: false,
+            error: "Choisissez un mot de passe différent de l'ancien.",
+          };
+        }
+        if (msg.includes("expired") || msg.includes("jwt")) {
+          return {
+            ok: false,
+            error: "Le lien de réinitialisation a expiré. Demandez un nouveau lien.",
+          };
+        }
+        return { ok: false, error: error.message };
+      }
+      setPasswordRecovery(false);
+      try {
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch {
+        // Ignore
+      }
+      return { ok: true };
+    },
+    []
+  );
+
+  const updateCustomerProfile = useCallback(
+    async (params: {
+      fullName: string;
+      phone?: string;
+      addresses?: ShippingAddress[];
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const cleanName = params.fullName.trim();
+      const cleanPhone = params.phone?.trim() || undefined;
+      if (cleanName.length < 2) {
+        return { ok: false, error: "Le nom complet est requis." };
+      }
+
+      const sb = getSupabaseBrowserClient();
+      if (!sb) {
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const next: StoreUser = {
+            ...prev,
+            fullName: cleanName,
+            phone: cleanPhone,
+            addresses: params.addresses ?? prev.addresses,
+          };
+          try {
+            localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        return { ok: true };
+      }
+
+      try {
+        const { data: userData, error: userError } = await sb.auth.getUser();
+        if (userError || !userData.user) {
+          return { ok: false, error: "Session expirée. Veuillez vous reconnecter." };
+        }
+
+        const payload: Record<string, unknown> = {
+          id: userData.user.id,
+          email: userData.user.email || "",
+          full_name: cleanName,
+          phone: cleanPhone || null,
+        };
+        if (params.addresses) {
+          payload.addresses = params.addresses;
+        }
+
+        const { error } = await sb
+          .from("profiles")
+          .upsert(payload, { onConflict: "id" });
+        if (error) {
+          return { ok: false, error: "Impossible d'enregistrer vos informations." };
+        }
+
+        await sb.auth
+          .updateUser({ data: { full_name: cleanName, phone: cleanPhone || "" } })
+          .catch(() => undefined);
+
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                fullName: cleanName,
+                phone: cleanPhone,
+                addresses: params.addresses ?? prev.addresses,
+              }
+            : prev
+        );
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Erreur réseau. Veuillez réessayer." };
+      }
     },
     []
   );
@@ -621,8 +773,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sb.auth.signOut().catch(() => undefined);
     }
     setCurrentUser(null);
+    setPasswordRecovery(false);
     try {
       localStorage.removeItem(STORAGE_KEYS.user);
+      window.history.replaceState(null, "", window.location.pathname);
     } catch {}
   }, []);
 
@@ -661,9 +815,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     currentUser,
     authLoading,
     supabaseAuthEnabled,
+    passwordRecovery,
     signUpCustomer,
     signInCustomer,
     resetCustomerPassword,
+    updateCustomerPassword,
+    updateCustomerProfile,
     loginDemoAccount,
     logout,
   };
