@@ -107,6 +107,10 @@ export async function sendOrderConfirmationEmails(
         <a href="${trackingUrl}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Suivre ma commande</a>
         <a href="${receiptUrl}" style="display:inline-block;margin-left:8px;border:1px solid #d4d4d8;color:#0a0a0b;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600;font-size:13px;">Voir mon reçu</a>
       </p>
+      <p style="margin-top:14px;font-size:12px;color:#71717a;">
+        Retrouvez toutes vos commandes à tout moment dans votre
+        <a href="${siteUrl}/compte" style="color:#0a0a0b;font-weight:700;">espace client</a>.
+      </p>
     `
   );
 
@@ -153,11 +157,20 @@ export async function sendOrderStatusUpdateEmail(order: Order): Promise<void> {
   });
 }
 
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function sendSupportTicketEmail(
   ticket: SupportTicket,
   type: "created" | "replied",
   replyBody?: string
-): Promise<void> {
+): Promise<boolean> {
   const subject =
     type === "created"
       ? `ZAMBIA STORE SAV — Demande ${ticket.ticketNumber} bien reçue`
@@ -165,16 +178,45 @@ export async function sendSupportTicketEmail(
 
   const body =
     type === "created"
-      ? `<p>Bonjour <strong>${ticket.requesterName}</strong>,</p>
-         <p>Votre demande SAV <strong>${ticket.ticketNumber}</strong> (« ${ticket.subject} ») a bien été enregistrée. Notre équipe vous répondra au plus vite.</p>`
-      : `<p>Bonjour <strong>${ticket.requesterName}</strong>,</p>
-         <p>Notre équipe SAV vient de répondre à votre ticket <strong>${ticket.ticketNumber}</strong> :</p>
-         <blockquote style="border-left:3px solid #c86d3b;margin:14px 0;padding:8px 14px;background:#fafafa;color:#27272a;">${replyBody || ""}</blockquote>`;
+      ? `<p>Bonjour <strong>${escapeHtml(ticket.requesterName)}</strong>,</p>
+         <p>Votre demande SAV <strong>${escapeHtml(ticket.ticketNumber)}</strong> (« ${escapeHtml(ticket.subject)} ») a bien été enregistrée. Notre équipe vous répondra au plus vite.</p>`
+      : `<p>Bonjour <strong>${escapeHtml(ticket.requesterName)}</strong>,</p>
+         <p>Notre équipe SAV vient de répondre à votre ticket <strong>${escapeHtml(ticket.ticketNumber)}</strong> :</p>
+         <blockquote style="border-left:3px solid #c86d3b;margin:14px 0;padding:8px 14px;background:#fafafa;color:#27272a;">${escapeHtml(replyBody || "")}</blockquote>`;
 
-  await sendTransactionalEmail({
+  return sendTransactionalEmail({
     to: ticket.requesterEmail,
     subject,
     html: wrapEmailLayout(`Service client ${ticket.ticketNumber}`, body),
+  });
+}
+
+export async function sendSupportTicketClientReplyEmail(
+  ticket: SupportTicket,
+  replyBody: string,
+  recipients: string[]
+): Promise<boolean> {
+  const validRecipients = Array.from(
+    new Set(recipients.map((r) => r.trim().toLowerCase()).filter(Boolean))
+  );
+  if (validRecipients.length === 0) return false;
+
+  const body = `
+    <p>Le client <strong>${escapeHtml(ticket.requesterName)}</strong> (${escapeHtml(
+      ticket.requesterEmail
+    )}) a répondu au ticket SAV <strong>${escapeHtml(ticket.ticketNumber)}</strong> :</p>
+    <p style="font-size:12px;color:#71717a;margin-top:-6px;">Sujet : ${escapeHtml(ticket.subject)}</p>
+    <blockquote style="border-left:3px solid #c86d3b;margin:14px 0;padding:8px 14px;background:#fafafa;color:#27272a;">${escapeHtml(
+      replyBody
+    )}</blockquote>
+    <p style="font-size:12px;color:#71717a;">Retrouvez la conversation complète dans le back-office : Paramètres SAV → /zsadmin?tab=tickets</p>
+  `;
+
+  return sendTransactionalEmail({
+    to: validRecipients,
+    subject: `ZAMBIA STORE SAV — Nouvelle réponse client sur ${ticket.ticketNumber}`,
+    html: wrapEmailLayout(`Réponse client ${ticket.ticketNumber}`, body),
+    replyTo: ticket.requesterEmail,
   });
 }
 

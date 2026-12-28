@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   appendAuditLog,
@@ -7,6 +8,7 @@ import {
   syncOrderToSupabase,
   writeStoreAsync,
 } from "@/lib/store-server";
+import { getSupabaseAdminClient, isSupabaseConfigured } from "@/lib/supabase";
 import { sendOrderConfirmationEmails } from "@/lib/email";
 import { calculateDiscountCents, calculateShippingCents } from "@/lib/format";
 import { Order, OrderItem } from "@/types/store";
@@ -95,6 +97,45 @@ export async function GET(req: NextRequest) {
   }
 
   if (userId || email) {
+    // En production Supabase, on exige un jeton de session valide :
+    // un client ne peut consulter que ses propres commandes.
+    if (isSupabaseConfigured()) {
+      const authHeader = req.headers.get("authorization") || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (!token) {
+        return NextResponse.json(
+          { error: "Authentification requise pour consulter vos commandes." },
+          { status: 401 }
+        );
+      }
+
+      const serviceClient = getSupabaseAdminClient();
+      const authClient =
+        serviceClient ??
+        createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          { auth: { persistSession: false, autoRefreshToken: false } }
+        );
+      const { data: userData, error: userError } = await authClient.auth.getUser(token);
+      const verifiedUser = userData?.user;
+      if (userError || !verifiedUser) {
+        return NextResponse.json(
+          { error: "Session expirée. Veuillez vous reconnecter." },
+          { status: 401 }
+        );
+      }
+
+      const verifiedEmail = (verifiedUser.email || "").toLowerCase();
+      const orders = store.orders.filter(
+        (o) =>
+          o.userId === verifiedUser.id ||
+          (verifiedEmail && o.customerEmail.toLowerCase() === verifiedEmail)
+      );
+      return NextResponse.json({ orders });
+    }
+
+    // Mode démo local (sans Supabase Auth)
     const orders = store.orders.filter(
       (o) =>
         (userId && o.userId === userId) ||

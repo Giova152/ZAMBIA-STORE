@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatPrice, getOrderStatusLabel } from "@/lib/format";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { Order } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
 
@@ -141,16 +142,40 @@ export default function AccountPage() {
       setOrders([]);
       return;
     }
-    setLoadingOrders(true);
-    fetch(
-      `/api/orders?userId=${encodeURIComponent(currentUser.id)}&email=${encodeURIComponent(
-        currentUser.email
-      )}`
-    )
-      .then((r) => r.json())
-      .then((d) => setOrders(d.orders || []))
-      .catch(() => setOrders([]))
-      .finally(() => setLoadingOrders(false));
+    let cancelled = false;
+    (async () => {
+      setLoadingOrders(true);
+      try {
+        let accessToken: string | null = null;
+        const sb = getSupabaseBrowserClient();
+        if (sb) {
+          const { data } = await sb.auth.getSession();
+          accessToken = data.session?.access_token ?? null;
+        }
+        const res = await fetch(
+          `/api/orders?userId=${encodeURIComponent(currentUser.id)}&email=${encodeURIComponent(
+            currentUser.email
+          )}`,
+          {
+            cache: "no-store",
+            headers: accessToken
+              ? { Authorization: `Bearer ${accessToken}` }
+              : undefined,
+          }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled) {
+          setOrders(res.ok ? data.orders || [] : []);
+        }
+      } catch {
+        if (!cancelled) setOrders([]);
+      } finally {
+        if (!cancelled) setLoadingOrders(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [currentUser]);
 
   return (

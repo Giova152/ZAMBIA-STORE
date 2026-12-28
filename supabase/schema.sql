@@ -145,6 +145,14 @@ create table if not exists public.favorites (
   created_at timestamptz not null default now()
 );
 
+-- Favoris applicatifs (IDs produits du store_state, synchronisés à la connexion client)
+create table if not exists public.user_favorites (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  product_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, product_id)
+);
+
 -- 9. SUPPORT_TICKETS & MESSAGES (SAV)
 create table if not exists public.support_tickets (
   id uuid primary key default gen_random_uuid(),
@@ -230,6 +238,7 @@ alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.payments enable row level security;
 alter table public.favorites enable row level security;
+alter table public.user_favorites enable row level security;
 alter table public.support_tickets enable row level security;
 alter table public.support_messages enable row level security;
 alter table public.posts enable row level security;
@@ -266,8 +275,48 @@ $$;
 -- Profiles: un client lit/modifie uniquement son profil; l'admin voit tout
 create policy "profiles_select_own_or_admin" on public.profiles
   for select using (id = auth.uid() or public.is_admin());
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
+  for insert with check (id = auth.uid());
 create policy "profiles_update_own_or_admin" on public.profiles
   for update using (id = auth.uid() or public.is_admin());
+
+-- Création automatique du profil à l'inscription Supabase Auth
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, full_name, email, phone, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)),
+    new.email,
+    nullif(new.raw_user_meta_data ->> 'phone', ''),
+    'client'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Rattrapage des comptes Auth existants sans profil
+insert into public.profiles (id, full_name, email, phone, role)
+select
+  u.id,
+  coalesce(nullif(u.raw_user_meta_data ->> 'full_name', ''), split_part(u.email, '@', 1)),
+  u.email,
+  nullif(u.raw_user_meta_data ->> 'phone', ''),
+  'client'
+from auth.users u
+on conflict (id) do nothing;
 
 -- Catalogue public (lecture publique des éléments publiés)
 create policy "colors_public_read" on public.colors
@@ -304,6 +353,11 @@ create policy "order_items_select_own_or_admin" on public.order_items
 -- Favoris: uniquement ceux du client connecté
 create policy "favorites_own_all" on public.favorites
   for all using (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "user_favorites_own_all" on public.user_favorites;
+create policy "user_favorites_own_all" on public.user_favorites
+  for all using (user_id = auth.uid() or public.is_admin())
+  with check (user_id = auth.uid() or public.is_admin());
 
 -- Tickets SAV: propres tickets ou admin
 create policy "tickets_select_own_or_admin" on public.support_tickets

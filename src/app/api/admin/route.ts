@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
 
   const store = await readStoreAsync();
   const lowStockVariants = store.variants.filter((v) => v.stock <= 3 && v.status !== "disabled");
+  const revenueStatuses = new Set(["payee", "en_preparation", "expediee", "livree"]);
 
   const primaryAdminEmail = (process.env.ADMIN_EMAIL || "admin@zambia-store.com").toLowerCase();
   const safeStaff = (store.staff || []).map((m) => ({
@@ -57,8 +58,8 @@ export async function GET(req: NextRequest) {
     role: actor.role,
     stats: {
       totalOrders: store.orders.length,
-      demoRevenueCents: store.orders
-        .filter((o) => !["annulee", "remboursee"].includes(o.status))
+      revenueCents: store.orders
+        .filter((o) => revenueStatuses.has(o.status))
         .reduce((sum, o) => sum + o.totalCents, 0),
       openTickets: store.tickets.filter((t) => t.status !== "cloture").length,
       lowStockCount: lowStockVariants.length,
@@ -586,12 +587,14 @@ export async function POST(req: NextRequest) {
         });
         await writeStoreAsync(store);
         await syncTicketToSupabase(ticket);
+        let emailSent = false;
         if (input.replyBody?.trim()) {
-          await sendSupportTicketEmail(ticket, "replied", input.replyBody.trim()).catch((err) =>
-            console.error("[Email] Erreur réponse SAV:", err)
-          );
+          emailSent = await sendSupportTicketEmail(ticket, "replied", input.replyBody.trim()).catch((err) => {
+            console.error("[Email] Erreur réponse SAV:", err);
+            return false;
+          });
         }
-        return NextResponse.json({ ticket });
+        return NextResponse.json({ ticket, emailSent });
       }
 
       case "moderate_review": {

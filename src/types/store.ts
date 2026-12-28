@@ -310,6 +310,8 @@ export interface StaffMember {
 }
 
 export interface RuntimeStoreData {
+  /** Horodatage de la dernière purge des données de démo / stocks factices du seed. */
+  seedSanitizedAt?: string;
   settings: StoreSettings;
   colors: StoreColor[];
   products: Product[];

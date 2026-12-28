@@ -242,6 +242,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           .maybeSingle();
         if (prof?.full_name) profileName = prof.full_name;
         if (prof?.phone) profilePhone = prof.phone;
+        if (!prof && sbUser.email) {
+          // Crée le profil manquant pour les comptes Auth antérieurs / confirmés par e-mail
+          await sb
+            .from("profiles")
+            .upsert(
+              {
+                id: sbUser.id,
+                email: sbUser.email,
+                full_name: metaName || sbUser.email.split("@")[0],
+                phone: metaPhone || null,
+                role: "client",
+              },
+              { onConflict: "id", ignoreDuplicates: true }
+            )
+            .then(() => undefined, () => undefined);
+        }
       } catch {
         // Fallback silencieux sur metadata si table profiles inaccessible
       }

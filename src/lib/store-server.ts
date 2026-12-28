@@ -1,6 +1,10 @@
 import fs from "fs";
 import path from "path";
-import { createSeedStoreData, DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
+import {
+  createSeedStoreData,
+  DEFAULT_STORE_SETTINGS,
+  stripDemoSeedData,
+} from "@/lib/seed-data";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import { AuditLog, Order, RuntimeStoreData, SupportTicket } from "@/types/store";
 
@@ -25,10 +29,29 @@ function ensureLocalStoreFile(): RuntimeStoreData {
     if (!Array.isArray(parsed.reviews)) {
       parsed.reviews = createSeedStoreData().reviews || [];
     }
-    return parsed;
+    const cleaned = stripDemoSeedData(parsed);
+    if (hasDemoSeedResidue(parsed, cleaned)) {
+      writeStore(cleaned);
+    }
+    return cleaned;
   } catch {
     return createSeedStoreData();
   }
+}
+
+function hasDemoSeedResidue(
+  before: RuntimeStoreData,
+  after: RuntimeStoreData
+): boolean {
+  return (
+    before.seedSanitizedAt !== after.seedSanitizedAt ||
+    (before.orders?.length || 0) !== (after.orders?.length || 0) ||
+    (before.tickets?.length || 0) !== (after.tickets?.length || 0) ||
+    (before.users?.length || 0) !== (after.users?.length || 0) ||
+    (before.auditLogs?.length || 0) !== (after.auditLogs?.length || 0) ||
+    (before.socialQueue?.length || 0) !== (after.socialQueue?.length || 0) ||
+    (before.reviews?.length || 0) !== (after.reviews?.length || 0)
+  );
 }
 
 export function readStore(): RuntimeStoreData {
@@ -76,7 +99,18 @@ export async function readStoreAsync(): Promise<RuntimeStoreData> {
       if (!Array.isArray(parsed.reviews)) {
         parsed.reviews = createSeedStoreData().reviews || [];
       }
-      return parsed;
+      const cleaned = stripDemoSeedData(parsed);
+      if (hasDemoSeedResidue(parsed, cleaned)) {
+        await sb
+          .from("store_state")
+          .upsert({
+            id: "main",
+            payload: cleaned,
+            updated_at: new Date().toISOString(),
+          })
+          .then(() => undefined, () => undefined);
+      }
+      return cleaned;
     }
 
     // Premier démarrage : initialiser store_state dans Supabase
@@ -125,6 +159,37 @@ export async function writeStoreAsync(data: RuntimeStoreData): Promise<void> {
   }
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function asSupabaseUserId(userId?: string): string | null {
+  return userId && UUID_RE.test(userId) ? userId : null;
+}
+
+/**
+ * Garantit l'existence du profil Supabase pour un utilisateur Auth avant
+ * d'écrire dans les tables relationnelles soumises aux clés étrangères.
+ */
+async function ensureSupabaseProfile(
+  sb: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+  userId: string | null,
+  email?: string,
+  fullName?: string
+): Promise<void> {
+  if (!userId || !email) return;
+  await sb
+    .from("profiles")
+    .upsert(
+      {
+        id: userId,
+        email,
+        full_name: fullName || email.split("@")[0],
+        role: "client",
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    )
+    .then(() => undefined, () => undefined);
+}
+
 /**
  * Miroir relationnel d'une nouvelle commande dans `public.orders` + `public.order_items`
  * pour consultation directe dans le Table Editor de Supabase.
@@ -133,11 +198,14 @@ export async function syncOrderToSupabase(order: Order): Promise<void> {
   const sb = getSupabaseAdminClient();
   if (!sb) return;
   try {
+    const userId = asSupabaseUserId(order.userId);
+    await ensureSupabaseProfile(sb, userId, order.customerEmail, order.customerName);
     const { data: inserted, error } = await sb
       .from("orders")
       .upsert(
         {
           reference: order.reference,
+          user_id: userId,
           customer_name: order.customerName,
           customer_email: order.customerEmail,
           customer_phone: order.customerPhone || null,
@@ -192,12 +260,15 @@ export async function syncTicketToSupabase(ticket: SupportTicket): Promise<void>
   const sb = getSupabaseAdminClient();
   if (!sb) return;
   try {
+    const userId = asSupabaseUserId(ticket.userId);
+    await ensureSupabaseProfile(sb, userId, ticket.requesterEmail, ticket.requesterName);
     const { data: inserted, error } = await sb
       .from("support_tickets")
       .upsert(
         {
           ticket_number: ticket.ticketNumber,
           order_reference: ticket.orderReference || null,
+          user_id: userId,
           requester_name: ticket.requesterName,
           requester_email: ticket.requesterEmail,
           reason: ticket.reason,

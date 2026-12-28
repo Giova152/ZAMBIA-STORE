@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { MessageSquare, Search, Send, X, Loader2 } from "lucide-react";
+import { MessageSquare, Search, Send, X, Loader2, RefreshCw } from "lucide-react";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 interface TicketMessageRow {
@@ -42,9 +42,10 @@ export function AdminTickets() {
   const [replyBody, setReplyBody] = useState("");
   const [sending, setSending] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const fetchTickets = useCallback(async () => {
-    setLoading(true);
+  const fetchTickets = useCallback(async (showLoader = true) => {
+    if (showLoader) setLoading(true);
     try {
       const res = await fetch("/api/admin", { cache: "no-store" });
       if (res.ok) {
@@ -75,13 +76,24 @@ export function AdminTickets() {
     } catch {
       // Ignorer
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchTickets();
+    // Rafraîchit silencieusement la liste pour voir arriver les réponses clients
+    const interval = setInterval(() => {
+      fetchTickets(false);
+    }, 15000);
+    return () => clearInterval(interval);
   }, [fetchTickets]);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await fetchTickets(false);
+    setRefreshing(false);
+  };
 
   const filtered = tickets.filter((t) => {
     const q = query.toLowerCase();
@@ -131,9 +143,10 @@ export function AdminTickets() {
     }
   };
 
-  const openReplyModal = (ticket: TicketRow) => {
+  const openReplyModal = async (ticket: TicketRow) => {
     setSelectedTicketId(ticket.id);
     setReplyBody("");
+    await fetchTickets(false);
   };
 
   const closeReplyModal = () => {
@@ -162,10 +175,19 @@ export function AdminTickets() {
         }),
       });
       if (res.ok) {
-        await fetchTickets();
+        const json = await res.json().catch(() => ({}));
+        await fetchTickets(false);
         setSelectedTicketId(null);
         setReplyBody("");
-        toast.success(`Réponse envoyée au client pour le ticket ${selectedTicket.number}.`);
+        if (json.emailSent === false) {
+          toast.success(
+            `Réponse enregistrée sur le ticket ${selectedTicket.number}. E-mail non envoyé : vérifiez RESEND_API_KEY.`
+          );
+        } else {
+          toast.success(
+            `Réponse envoyée par e-mail à ${selectedTicket.customerEmail} (ticket ${selectedTicket.number}).`
+          );
+        }
       } else {
         const json = await res.json().catch(() => ({}));
         toast.error(json.error || "Impossible d'envoyer la réponse.");
@@ -221,18 +243,30 @@ export function AdminTickets() {
             className="input-field pl-9"
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="input-field"
-        >
-          <option value="all">Tous les statuts</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="input-field"
+          >
+            <option value="all">Tous les statuts</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            disabled={refreshing}
+            title="Actualiser les tickets"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            Actualiser
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto">

@@ -39,7 +39,7 @@ export function AdminDashboard() {
   const { toast, confirmAction } = useAdminUI();
   const [stats, setStats] = useState<{
     totalOrders: number;
-    demoRevenueCents: number;
+    revenueCents: number;
     openTickets: number;
     lowStockCount: number;
     totalProducts: number;
@@ -73,7 +73,7 @@ export function AdminDashboard() {
     }>;
   }>({
     totalOrders: 0,
-    demoRevenueCents: 0,
+    revenueCents: 0,
     openTickets: 0,
     lowStockCount: 0,
     totalProducts: 0,
@@ -119,7 +119,7 @@ export function AdminDashboard() {
 
         setStats({
           totalOrders: json.stats?.totalOrders ?? 0,
-          demoRevenueCents: json.stats?.demoRevenueCents ?? 0,
+          revenueCents: json.stats?.revenueCents ?? 0,
           openTickets: json.stats?.openTickets ?? 0,
           lowStockCount: json.stats?.lowStockCount ?? 0,
           totalProducts: json.stats?.totalProducts ?? 0,
@@ -188,7 +188,7 @@ export function AdminDashboard() {
     {
       icon: ShoppingCart,
       label: locale === "fr" ? "Chiffre d'affaires" : "Revenue",
-      value: formatPrice(stats.demoRevenueCents, locale),
+      value: formatPrice(stats.revenueCents, locale),
       sub: `${stats.totalOrders} ${locale === "fr" ? "commande(s)" : "order(s)"}`,
       iconWrap: "bg-emerald-50 text-emerald-700",
     },

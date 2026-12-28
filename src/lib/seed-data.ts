@@ -299,8 +299,32 @@ const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
+const GARMENT_SIZES: GarmentSize[] = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
+
+/** Stock de départ propre et uniforme pour toutes les variantes actives. */
+export const DEFAULT_VARIANT_STOCK = 20;
+
+/**
+ * Ancienne formule de stock pseudo-aléatoire du seed de démonstration.
+ * Sert uniquement à repérer les stocks jamais modifiés par l'admin pour les
+ * remettre à une valeur propre (sans écraser les stocks réellement ajustés).
+ */
+function legacySeedStock(v: ProductVariant): number {
+  const sIdx = GARMENT_SIZES.indexOf(v.size);
+  if (sIdx < 0) return -1;
+  const hash =
+    v.productId.length * 7 +
+    v.colorId.length * 13 +
+    sIdx * 17 +
+    v.style.length * 5 +
+    v.material.length * 3;
+  const isOutOfStock = v.size === "4XL" && v.colorId === "col-chalk";
+  const isLowStock = v.size === "XS" && v.colorId === "col-copper";
+  return isOutOfStock ? 0 : isLowStock ? 2 : (hash % 18) + 4;
+}
+
 function buildInitialVariants(): ProductVariant[] {
-  const sizes: GarmentSize[] = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
+  const sizes = GARMENT_SIZES;
   const publishedColorIds = [
     "col-obsidian",
     "col-copper",
@@ -340,15 +364,7 @@ function buildInitialVariants(): ProductVariant[] {
             const sizeDelta = size === "XXL" || size === "XXXL" || size === "4XL" ? 200 : 0;
             const styleDelta = style === "oversize" ? 300 : style === "polo" ? 500 : 0;
 
-            const hash =
-              product.id.length * 7 +
-              colorId.length * 13 +
-              sIdx * 17 +
-              style.length * 5 +
-              material.length * 3;
-            const isOutOfStock = size === "4XL" && colorId === "col-chalk";
-            const isLowStock = size === "XS" && colorId === "col-copper";
-            const stock = isOutOfStock ? 0 : isLowStock ? 2 : (hash % 18) + 4;
+            const stock = DEFAULT_VARIANT_STOCK;
 
             const shortProd = product.id.replace("prod-", "").slice(0, 4).toUpperCase();
             const shortCol = colorId.replace("col-", "").replace("-", "").slice(0, 4).toUpperCase();
@@ -375,7 +391,7 @@ function buildInitialVariants(): ProductVariant[] {
               style,
               priceCents: product.basePriceCents + materialDelta + sizeDelta + styleDelta,
               stock,
-              status: stock === 0 ? "out_of_stock" : "active",
+              status: "active",
             });
           }
         }
@@ -386,7 +402,54 @@ function buildInitialVariants(): ProductVariant[] {
   return variants;
 }
 
+const DEMO_ORDER_IDS = new Set(["ord-demo-001", "ord-demo-002"]);
+const DEMO_TICKET_IDS = new Set(["tkt-demo-001"]);
+const DEMO_USER_IDS = new Set(["usr-admin-1", "usr-editor-1", "usr-client-1"]);
+const DEMO_AUDIT_IDS = new Set(["log-1", "log-2"]);
+const DEMO_SOCIAL_IDS = new Set(["soc-1", "soc-2"]);
+const DEMO_REVIEW_IDS = new Set(["rev-1", "rev-2", "rev-3"]);
+
+/**
+ * Retire les enregistrements de démonstration (commandes, tickets, avis, etc.)
+ * issus du seed initial afin que le back-office et les statistiques ne
+ * contiennent que des données réelles.
+ */
+export function stripDemoSeedData(data: RuntimeStoreData): RuntimeStoreData {
+  const alreadySanitized = Boolean(data.seedSanitizedAt);
+  const variants = alreadySanitized
+    ? data.variants || []
+    : (data.variants || []).map((v) => {
+        if (v.status === "disabled") return v;
+        if (v.stock !== legacySeedStock(v)) return v;
+        return { ...v, stock: DEFAULT_VARIANT_STOCK, status: "active" as const };
+      });
+
+  return {
+    ...data,
+    seedSanitizedAt: data.seedSanitizedAt || new Date().toISOString(),
+    variants,
+    orders: (data.orders || []).filter(
+      (o) => !DEMO_ORDER_IDS.has(o.id) && !o.id.startsWith("ord-demo-")
+    ),
+    tickets: (data.tickets || []).filter(
+      (t) => !DEMO_TICKET_IDS.has(t.id) && !t.id.startsWith("tkt-demo-")
+    ),
+    users: (data.users || []).filter(
+      (u) =>
+        !DEMO_USER_IDS.has(u.id) &&
+        !u.email.toLowerCase().endsWith("@zambia-store.demo")
+    ),
+    auditLogs: (data.auditLogs || []).filter((l) => !DEMO_AUDIT_IDS.has(l.id)),
+    socialQueue: (data.socialQueue || []).filter((s) => !DEMO_SOCIAL_IDS.has(s.id)),
+    reviews: (data.reviews || []).filter((r) => !DEMO_REVIEW_IDS.has(r.id)),
+  };
+}
+
 export function createSeedStoreData(): RuntimeStoreData {
+  return stripDemoSeedData(buildSeedStoreData());
+}
+
+function buildSeedStoreData(): RuntimeStoreData {
   const variants = buildInitialVariants();
 
   return {
