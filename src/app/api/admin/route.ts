@@ -480,24 +480,41 @@ export async function POST(req: NextRequest) {
       }
 
       case "upsert_color": {
+        const cleanName = input.commercialName.trim();
+        const cleanNameEn = input.commercialNameEn.trim() || cleanName;
+        const cleanRef = input.internalRef.trim().toUpperCase();
         let color: StoreColor | undefined;
         if (input.id) {
           color = store.colors.find((c) => c.id === input.id);
+          if (!color) {
+            return NextResponse.json({ error: "Coloris introuvable." }, { status: 404 });
+          }
+        }
+        const duplicateRef = store.colors.find(
+          (c) => c.id !== color?.id && c.internalRef.trim().toUpperCase() === cleanRef
+        );
+        if (duplicateRef) {
+          return NextResponse.json(
+            {
+              error: `La référence « ${cleanRef} » est déjà utilisée par le coloris « ${duplicateRef.commercialName} ».`,
+            },
+            { status: 400 }
+          );
         }
         if (color) {
-          color.commercialName = input.commercialName;
-          color.commercialNameEn = input.commercialNameEn;
+          color.commercialName = cleanName;
+          color.commercialNameEn = cleanNameEn;
           color.hexCode = input.hexCode.toUpperCase();
-          color.internalRef = input.internalRef.toUpperCase();
+          color.internalRef = cleanRef;
           color.status = input.status as ColorStatus;
           color.updatedAt = now;
         } else {
           color = {
             id: `col-${Date.now()}`,
-            commercialName: input.commercialName,
-            commercialNameEn: input.commercialNameEn,
+            commercialName: cleanName,
+            commercialNameEn: cleanNameEn,
             hexCode: input.hexCode.toUpperCase(),
-            internalRef: input.internalRef.toUpperCase(),
+            internalRef: cleanRef,
             status: input.status as ColorStatus,
             author: actor.email,
             updatedAt: now,
