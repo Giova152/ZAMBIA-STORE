@@ -4,88 +4,19 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  CheckCircle2,
   Download,
   ExternalLink,
   Printer,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { CelebrationCard } from "@/components/CelebrationCard";
 import {
   formatDate,
   formatPrice,
   getOrderStatusLabel,
   getStyleLabel,
 } from "@/lib/format";
-import { ConsumerStudyAnswer, Locale, Order } from "@/types/store";
-
-function getCongratsMessage(
-  motivation: ConsumerStudyAnswer["motivation"] | undefined,
-  locale: Locale
-) {
-  const messages: Record<
-    ConsumerStudyAnswer["motivation"],
-    { frTitle: string; frBody: string; enTitle: string; enBody: string }
-  > = {
-    style_quotidien: {
-      frTitle: "Votre nouveau basique d'atelier est en route !",
-      frBody:
-        "Merci d'avoir choisi ZAMBIA STORE pour élever votre vestiaire quotidien. Votre pièce a été pensée pour durer saison après saison.",
-      enTitle: "Your new everyday atelier piece is on its way!",
-      enBody:
-        "Thank you for choosing ZAMBIA STORE to elevate your daily wardrobe. Crafted to last season after season.",
-    },
-    cadeau: {
-      frTitle: "Un cadeau unique qui fera sensation !",
-      frBody:
-        "Bravo pour cette attention personnalisée. Nous préparons chaque détail avec le plus grand soin pour offrir une belle surprise.",
-      enTitle: "A thoughtful personalized gift!",
-      enBody:
-        "We're preparing every detail with extra care to make this gift unforgettable.",
-    },
-    qualite_matiere: {
-      frTitle: "Félicitations pour votre exigence textile !",
-      frBody:
-        "Vous faites le choix d'un coton au grammage vérifié et d'une coupe maîtrisée. Vous sentirez la différence dès le premier porté.",
-      enTitle: "Cheers to textile craftsmanship!",
-      enBody:
-        "You chose verified-weight cotton and tailored drape. You'll feel the difference from the very first wear.",
-    },
-    edition_limitee: {
-      frTitle: "Bienvenue dans le cercle Capsule ZAMBIA !",
-      frBody:
-        "Votre sélection fait partie de nos créations validées en série maîtrisée. Merci de valoriser le design indépendant.",
-      enTitle: "Welcome to the ZAMBIA Capsule circle!",
-      enBody:
-        "Your pick belongs to our curated limited runs. Thank you for supporting independent design.",
-    },
-    decouverte_marque: {
-      frTitle: "Bienvenue dans la communauté ZAMBIA STORE !",
-      frBody:
-        "Merci pour votre confiance dès cette première découverte. Profitez du code ZAMBIA10 sur votre prochaine commande.",
-      enTitle: "Welcome to the ZAMBIA STORE community!",
-      enBody:
-        "Thank you for trusting us on your first order. Enjoy code ZAMBIA10 on your next visit.",
-    },
-  };
-
-  if (!motivation) {
-    return locale === "fr"
-      ? {
-          title: "Félicitations pour votre commande ZAMBIA STORE !",
-          body: "Votre commande est bien confirmée. Notre atelier prépare votre pièce avec le plus grand soin.",
-        }
-      : {
-          title: "Congratulations on your ZAMBIA STORE order!",
-          body: "Your order is confirmed. Our atelier is preparing your piece with care.",
-        };
-  }
-
-  const m = messages[motivation];
-  return {
-    title: locale === "fr" ? m.frTitle : m.enTitle,
-    body: locale === "fr" ? m.frBody : m.enBody,
-  };
-}
+import { Locale, Order } from "@/types/store";
 
 function getPaymentMethodLabel(method: Order["paymentMethod"], locale: Locale): string {
   const isFr = locale === "fr";
@@ -258,28 +189,10 @@ export default function ConfirmationPage() {
     );
   }
 
-  const congrats = getCongratsMessage(order.consumerAnswer?.motivation, locale);
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      {/* Congratulations Card (Section 5.4) */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-obsidian-900 via-emeraldBrand-800 to-copper-700 p-8 text-white shadow-xl">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
-          <CheckCircle2 className="h-3.5 w-3.5 text-copper-100" />
-          {locale === "fr" ? "Carte de félicitations ZAMBIA STORE" : "ZAMBIA STORE Congratulations Card"}
-        </div>
-        <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">{congrats.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-sand-100/90">{congrats.body}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-semibold">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            {order.reference}
-          </span>
-          <span className="rounded-full bg-white/15 px-3 py-1">
-            {getOrderStatusLabel(order.status, locale)}
-          </span>
-        </div>
-      </div>
+      {/* Carte de félicitations personnalisée selon la motivation d'achat */}
+      <CelebrationCard order={order} locale={locale} className="animate-slide-up" />
 
       {/* Downloadable Receipt */}
       <div className="card-surface mt-8 p-6 sm:p-8">

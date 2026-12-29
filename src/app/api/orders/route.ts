@@ -48,6 +48,15 @@ const CreateOrderSchema = z.object({
   paymentIntentId: z.string().max(120).optional(),
   stripePaymentIntentId: z.string().max(120).optional(),
   feexpayReference: z.string().max(120).optional(),
+  purchaseMotivation: z
+    .enum([
+      "style_quotidien",
+      "cadeau",
+      "qualite_matiere",
+      "edition_limitee",
+      "decouverte_marque",
+    ])
+    .optional(),
   consumerAnswer: z
     .object({
       motivation: z.enum([
@@ -274,6 +283,8 @@ export async function POST(req: NextRequest) {
         input.stripePaymentIntentId ||
         input.paymentIntentId ||
         `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`,
+      purchaseMotivation:
+        input.purchaseMotivation || input.consumerAnswer?.motivation,
       consumerAnswer: input.consumerAnswer
         ? {
             ...input.consumerAnswer,

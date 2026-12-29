@@ -117,8 +117,15 @@ export interface OrderItem {
   unitPriceCents: number;
 }
 
+export type PurchaseMotivation =
+  | "style_quotidien"
+  | "cadeau"
+  | "qualite_matiere"
+  | "edition_limitee"
+  | "decouverte_marque";
+
 export interface ConsumerStudyAnswer {
-  motivation: "style_quotidien" | "cadeau" | "qualite_matiere" | "edition_limitee" | "decouverte_marque";
+  motivation: PurchaseMotivation;
   note?: string;
   consentGiven: boolean;
   submittedAt: string;
@@ -155,6 +162,8 @@ export interface Order {
     | "mobile_money_demo"
     | "bank_transfer_demo";
   paymentRef: string;
+  /** Motivation exprimée au checkout, utilisée pour personnaliser la carte de félicitations. */
+  purchaseMotivation?: PurchaseMotivation;
   consumerAnswer?: ConsumerStudyAnswer;
   internalNotes: string;
   timeline: OrderTimelineStep[];

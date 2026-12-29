@@ -110,6 +110,20 @@
   50% { box-shadow: 0 0 40px rgba(200, 109, 59, 0.6); }
 }
 
+@keyframes celebrateFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
+  50% { transform: translateY(-9px) rotate(10deg); opacity: 1; }
+}
+
+.celebrate-float {
+  animation: celebrateFloat 5s ease-in-out infinite;
+}
+
+.celebrate-float-slow {
+  animation: celebrateFloat 7.5s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
 .animate-fade-in {
   animation: fadeIn 0.6s ease-out forwards;
 }

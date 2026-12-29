@@ -265,6 +265,7 @@ function CheckoutContent() {
       paymentMethod: resolvedMethod,
       stripePaymentIntentId: refs.stripePaymentIntentId,
       feexpayReference: refs.feexpayReference,
+      purchaseMotivation: motivation || undefined,
       consumerAnswer:
         motivation && studyConsent
           ? {
