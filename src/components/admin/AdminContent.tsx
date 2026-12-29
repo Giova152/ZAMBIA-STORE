@@ -502,10 +502,15 @@ export function AdminContent() {
 
       {/* Modale d'édition rapide */}
       {editingPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-3 backdrop-blur-xs sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingPost(null);
+          }}
+        >
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl sm:p-6"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-zinc-950">Modifier l&apos;article</h3>

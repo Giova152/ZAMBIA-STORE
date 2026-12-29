@@ -243,7 +243,7 @@ export function AdminTickets() {
             className="input-field pl-9"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -270,7 +270,7 @@ export function AdminTickets() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse">
+        <table className="w-full min-w-[720px] text-left text-sm border-collapse">
           <thead>
             <tr className="border-b border-zinc-200 bg-zinc-50">
               <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
@@ -366,15 +366,15 @@ export function AdminTickets() {
         >
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl">
             {/* En-tête */}
-            <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-4">
-              <div>
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-4 py-4 sm:gap-4 sm:px-6">
+              <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-copper-600">
                   Ticket {selectedTicket.number}
                 </p>
-                <h3 className="mt-0.5 font-display text-base font-bold text-zinc-950">
+                <h3 className="mt-0.5 break-words font-display text-base font-bold text-zinc-950">
                   {selectedTicket.subject}
                 </h3>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 break-words text-xs text-zinc-500">
                   {selectedTicket.customerName} · {selectedTicket.customerEmail}
                   {selectedTicket.orderReference
                     ? ` · Commande ${selectedTicket.orderReference}`
@@ -386,14 +386,14 @@ export function AdminTickets() {
                 onClick={closeReplyModal}
                 disabled={sending}
                 aria-label="Fermer"
-                className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 transition hover:bg-zinc-100 disabled:opacity-50"
+                className="shrink-0 rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 transition hover:bg-zinc-100 disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Conversation */}
-            <div className="flex-1 space-y-3 overflow-y-auto bg-zinc-50 px-6 py-4">
+            <div className="flex-1 space-y-3 overflow-y-auto bg-zinc-50 px-4 py-4 sm:px-6">
               {selectedTicket.messages.length === 0 ? (
                 <p className="py-6 text-center text-xs text-zinc-500">
                   Aucun message dans ce ticket.
@@ -432,7 +432,7 @@ export function AdminTickets() {
             </div>
 
             {/* Réponse */}
-            <div className="border-t border-zinc-200 px-6 py-4">
+            <div className="border-t border-zinc-200 px-4 py-4 sm:px-6">
               <label
                 htmlFor={`reply-${selectedTicket.id}`}
                 className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-zinc-500"
@@ -449,11 +449,11 @@ export function AdminTickets() {
                 placeholder="Bonjour, nous avons bien pris en compte votre demande…"
                 className="input-field w-full resize-y text-xs leading-relaxed disabled:opacity-60"
               />
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[10px] text-zinc-400">
                   {replyBody.length}/2000
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={closeReplyModal}

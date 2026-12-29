@@ -90,7 +90,7 @@ export function AdminUIProvider({ children }: { children: React.ReactNode }) {
             <div
               key={t.id}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-2xl"
+              className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-2xl sm:p-6"
             >
               <div
                 className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
@@ -128,7 +128,7 @@ export function AdminUIProvider({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:p-6">
             <h3 className="text-base font-bold text-zinc-950">
               {confirmState.options.title}
             </h3>
@@ -137,7 +137,7 @@ export function AdminUIProvider({ children }: { children: React.ReactNode }) {
                 {confirmState.options.description}
               </p>
             )}
-            <div className="mt-6 flex items-center justify-end gap-2">
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => closeConfirm(false)}

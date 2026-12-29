@@ -513,7 +513,7 @@ export default function ProductDetailPage() {
 
             {/* ÉTAPE 2 : Coloris validé */}
             <div className="mt-6">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-zinc-950">
                   2. {t.product.color}
                 </p>
@@ -551,7 +551,7 @@ export default function ProductDetailPage() {
 
             {/* ÉTAPE 3 : Taille + Guide des tailles */}
             <div className="mt-6">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-zinc-950">
                   3. {t.product.size}
                 </p>
@@ -592,7 +592,7 @@ export default function ProductDetailPage() {
 
             {/* ÉTAPE 4 : Flocage & Écusson (Style Vestiaire) */}
             <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-zinc-950">
                   4. {locale === "fr" ? "Flocage & Personnalisation" : "Custom Print & Patch"}
                 </p>
@@ -668,7 +668,7 @@ export default function ProductDetailPage() {
 
               {/* Optional Chest Patch */}
               <label className="mt-3 flex cursor-pointer items-center justify-between rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs">
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={badgeEnabled}
@@ -676,19 +676,19 @@ export default function ProductDetailPage() {
                       setBadgeEnabled(e.target.checked);
                       if (e.target.checked) setActiveSlide("front");
                     }}
-                    className="h-4 w-4 accent-zinc-950"
+                    className="h-4 w-4 shrink-0 accent-zinc-950"
                   />
-                  <span className="font-bold text-zinc-900">
+                  <span className="font-bold leading-snug text-zinc-900">
                     {locale === "fr" ? "Ajouter l'écusson brodé ZAMBIA" : "Add embroidered ZAMBIA patch"}
                   </span>
                 </div>
-                <span className="font-extrabold text-copper-700">+3,00 €</span>
+                <span className="shrink-0 pl-2 font-extrabold text-copper-700">+3,00 €</span>
               </label>
             </div>
 
             {/* Quantity + Primary Add to Cart CTA */}
-            <div className="mt-6 flex items-center gap-3">
-              <div className="inline-flex h-12 items-center rounded-xl border border-zinc-300 bg-white">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="inline-flex h-12 shrink-0 items-center self-start rounded-xl border border-zinc-300 bg-white sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -727,7 +727,7 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={!activeVariant || activeVariant.stock <= 0}
                 onClick={handleAddToCart}
-                className="btn-primary h-12 flex-1 text-sm uppercase tracking-wider"
+                className="btn-primary h-12 w-full text-sm uppercase tracking-wider sm:w-auto sm:flex-1"
               >
                 {addedFeedback ? (
                   <>
@@ -864,33 +864,34 @@ export default function ProductDetailPage() {
 
       {/* Sticky Mobile Add-to-Cart Bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-md lg:hidden">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-xs font-bold text-zinc-950">
-              {selectedSize} • {activeColor?.commercialName}
+              {selectedSize}
+              {activeColor ? ` • ${activeColor.commercialName}` : ""}
             </p>
-            <p className="font-display text-lg font-extrabold text-zinc-950">
+            <p className="font-display text-base font-extrabold text-zinc-950 sm:text-lg">
               {formatPrice(lineTotalCents, locale)}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <div className="inline-flex h-10 items-center rounded-lg border border-zinc-300 bg-white">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 disabled={!activeVariant || activeVariant.stock <= 0 || quantity <= 1}
                 aria-label="Diminuer"
-                className="px-2 text-zinc-900 disabled:opacity-40"
+                className="px-1.5 text-zinc-900 disabled:opacity-40 sm:px-2"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="w-6 text-center text-xs font-extrabold">{quantity}</span>
+              <span className="w-5 text-center text-xs font-extrabold">{quantity}</span>
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(Math.max(1, maxStock), q + 1))}
                 disabled={!activeVariant || activeVariant.stock <= 0 || quantity >= maxStock}
                 aria-label="Augmenter"
-                className="px-2 text-zinc-900 disabled:opacity-40"
+                className="px-1.5 text-zinc-900 disabled:opacity-40 sm:px-2"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -899,7 +900,7 @@ export default function ProductDetailPage() {
             type="button"
             disabled={!activeVariant || activeVariant.stock <= 0}
             onClick={handleAddToCart}
-            className="btn-primary px-5 py-3 text-xs uppercase tracking-wider"
+            className="btn-primary px-3 py-3 text-xs uppercase tracking-wider sm:px-5"
           >
             <ShoppingBag className="h-4 w-4" />
             {locale === "fr" ? "Ajouter" : "Add"}
@@ -910,21 +911,30 @@ export default function ProductDetailPage() {
 
       {/* Size Guide Modal */}
       {sizeGuideOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-              <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-3 backdrop-blur-xs sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSizeGuideOpen(false);
+          }}
+        >
+          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-3">
+              <h2 className="font-display text-base font-bold uppercase text-zinc-950 sm:text-lg">
                 {locale === "fr" ? "Guide des tailles (en cm)" : "Size Guide (cm)"}
               </h2>
               <button
                 type="button"
                 onClick={() => setSizeGuideOpen(false)}
-                className="rounded-full bg-zinc-100 p-1.5 text-zinc-700 hover:bg-zinc-200"
+                aria-label="Fermer"
+                className="shrink-0 rounded-full bg-zinc-100 p-1.5 text-zinc-700 hover:bg-zinc-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <table className="mt-4 w-full text-left text-xs">
+            <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[420px] text-left text-xs">
               <thead>
                 <tr className="border-b border-zinc-200 text-zinc-500">
                   <th className="py-2">Taille</th>
@@ -952,6 +962,7 @@ export default function ProductDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

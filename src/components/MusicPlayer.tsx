@@ -256,9 +256,6 @@ export function MusicPlayer({ placement = "down" }: MusicPlayerProps) {
           ? copy.errorLoad
           : null;
 
-  const popoverPos =
-    placement === "up" ? "bottom-11 right-0" : "right-0 top-10";
-
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -290,7 +287,9 @@ export function MusicPlayer({ placement = "down" }: MusicPlayerProps) {
         <div
           role="dialog"
           aria-label={copy.eyebrow}
-          className={`absolute ${popoverPos} z-50 w-[19rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl`}
+          className={`fixed left-4 right-4 z-50 max-h-[75dvh] w-auto overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:max-h-none sm:w-[19rem] sm:overflow-visible ${
+            placement === "up" ? "bottom-20 sm:bottom-11" : "top-16 sm:top-10"
+          }`}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">

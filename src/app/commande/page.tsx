@@ -296,14 +296,14 @@ function CheckoutContent() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       {/* 3-Step Visual Checkout Stepper */}
-      <ol className="mb-6 grid grid-cols-3 gap-2 rounded-2xl border border-zinc-200 bg-white/90 p-2.5 text-center text-[11px] font-bold backdrop-blur-md sm:text-xs">
-        <li className="rounded-xl bg-emeraldBrand-100 py-2 text-emeraldBrand-800">
+      <ol className="mb-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-200 bg-white/90 p-2 text-center text-[10px] font-bold backdrop-blur-md sm:gap-2 sm:p-2.5 sm:text-xs">
+        <li className="flex items-center justify-center rounded-xl bg-emeraldBrand-100 px-1.5 py-2 leading-tight text-emeraldBrand-800">
           ✓ 1. {locale === "fr" ? "Panier" : "Cart"}
         </li>
-        <li className="rounded-xl bg-zinc-950 py-2 text-white">
+        <li className="flex items-center justify-center rounded-xl bg-zinc-950 px-1.5 py-2 leading-tight text-white">
           2. {locale === "fr" ? "Livraison & Paiement" : "Shipping & Payment"}
         </li>
-        <li className="rounded-xl bg-zinc-100 py-2 text-zinc-500">
+        <li className="flex items-center justify-center rounded-xl bg-zinc-100 px-1.5 py-2 leading-tight text-zinc-500">
           3. {locale === "fr" ? "Confirmation & Reçu" : "Receipt & Track"}
         </li>
       </ol>
@@ -327,7 +327,7 @@ function CheckoutContent() {
       <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           {/* 1. Contact & Shipping */}
-          <section className="card-surface p-6">
+          <section className="card-surface p-4 sm:p-6">
             <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
               1. {t.checkout.contactTitle}
             </h2>
@@ -455,7 +455,7 @@ function CheckoutContent() {
           </section>
 
           {/* 2. Complete Interactive Payment Section */}
-          <section className="card-surface p-6">
+          <section className="card-surface p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
                 2. {t.checkout.paymentTitle}
@@ -569,7 +569,7 @@ function CheckoutContent() {
           </section>
 
           {/* 3. Optional Consumer Study */}
-          <section className="card-surface p-6">
+          <section className="card-surface p-4 sm:p-6">
             <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
               3. {t.checkout.studyTitle}
             </h2>
@@ -622,7 +622,7 @@ function CheckoutContent() {
 
         {/* Right Summary */}
         <aside className="lg:col-span-4">
-          <div className="card-surface sticky top-24 p-6">
+          <div className="card-surface h-fit p-4 sm:p-6 lg:sticky lg:top-24">
             <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
               {locale === "fr" ? "Votre commande" : "Your Order"} ({cart.length})
             </h2>

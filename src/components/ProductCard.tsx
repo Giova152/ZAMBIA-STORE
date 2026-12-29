@@ -114,12 +114,12 @@ export function ProductCard({ product }: ProductCardProps) {
           </h3>
         </Link>
 
-        <div className="mt-1.5 flex items-center justify-between">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
           <span className="text-sm font-extrabold text-zinc-950">
             {formatPrice(minPrice, locale)}
           </span>
           <span
-            className={`text-[11px] font-semibold ${
+            className={`whitespace-nowrap text-[11px] font-semibold ${
               totalStock > 0 ? "text-emeraldBrand-700" : "text-red-600"
             }`}
           >

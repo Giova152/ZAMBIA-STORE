@@ -245,7 +245,7 @@ export function AdminAudit() {
       </div>
 
       {/* Onglets */}
-      <div className="flex gap-2 border-b border-zinc-200">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-zinc-200">
         <button
           type="button"
           onClick={() => setActiveTab("users")}
@@ -477,7 +477,7 @@ export function AdminAudit() {
       {/* ONGLET JOURNAL D'AUDIT */}
       {activeTab === "logs" && (
         <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-200 bg-zinc-50">
                 <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">Date</th>

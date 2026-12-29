@@ -148,7 +148,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       value={{ user: adminUser, role: adminUser.role, activeTab }}
     >
     <AdminUIProvider>
-    <div className="font-admin flex h-screen overflow-hidden bg-[#F7F7F8]">
+    <div className="font-admin flex h-screen h-[100dvh] overflow-hidden bg-[#F7F7F8]">
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div

@@ -209,7 +209,7 @@ export function AdminOrders() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse">
+        <table className="w-full min-w-[760px] text-left text-sm border-collapse">
           <thead>
             <tr className="border-b border-zinc-200 bg-zinc-50">
               <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">

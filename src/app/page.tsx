@@ -175,9 +175,9 @@ export default function HomePage() {
               } ${idx % 2 === 0 ? "border-r border-zinc-100 lg:border-r-0" : ""}`}
             >
               <item.icon className="h-5 w-5 shrink-0 stroke-[1.6] text-copper-600" />
-              <div className="min-w-0 leading-tight">
-                <p className="truncate text-xs font-semibold text-zinc-950">{item.title}</p>
-                <p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.sub}</p>
+              <div className="min-w-0 leading-snug">
+                <p className="text-[11px] font-semibold text-zinc-950 sm:text-xs">{item.title}</p>
+                <p className="mt-0.5 text-[10px] text-zinc-500 sm:text-[11px]">{item.sub}</p>
               </div>
             </div>
           ))}
