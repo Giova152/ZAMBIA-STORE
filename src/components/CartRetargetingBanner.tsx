@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, ShoppingBag, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice } from "@/lib/format";
+import { findActivePromoCode } from "@/lib/promo-codes";
 
 /**
  * Rappel discret de panier actif hors /panier et /commande
@@ -41,6 +42,10 @@ export function CartRetargetingBanner() {
   if (!settings.retargetingEnabled || !visible || cartCount === 0 || isExcludedRoute) return null;
 
   const promoCode = settings.retargetingPromoCode || "ZAMBIA10";
+  const promoDiscountPercent = findActivePromoCode(
+    settings.promoCodes,
+    promoCode
+  )?.discountPercent ?? 10;
   const itemLabel =
     locale === "fr"
       ? cartCount > 1
@@ -125,8 +130,8 @@ export function CartRetargetingBanner() {
 
       <p className="mt-3 text-xs leading-relaxed text-zinc-600">
         {locale === "fr"
-          ? "Profitez de -10 % sur votre commande avec le code "
-          : "Enjoy 10% off your order with code "}
+          ? `Profitez de -${promoDiscountPercent} % sur votre commande avec le code `
+          : `Enjoy ${promoDiscountPercent}% off your order with code `}
         <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-950 ring-1 ring-zinc-200">
           {promoCode}
         </span>

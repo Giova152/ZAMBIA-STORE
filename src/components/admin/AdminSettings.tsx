@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
+import {
+  MAX_PROMO_DISCOUNT_PERCENT,
+  MIN_PROMO_DISCOUNT_PERCENT,
+  clampPromoDiscountPercent,
+} from "@/lib/promo-codes";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { ProductCategory, StoreSettings } from "@/types/store";
 
@@ -142,11 +147,20 @@ export function AdminSettings() {
   const handleAddPromo = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = newPromoCode.trim().toUpperCase().replace(/\s+/g, "");
-    const pct = Math.min(80, Math.max(1, Math.round(Number(newPromoPct) || 0)));
-    if (code.length < 2 || !pct) {
-      setFeedback({ type: "err", text: "Saisissez un code (2 car. min.) et un pourcentage entre 1 et 80 %." });
+    const parsedPct = Number(newPromoPct);
+    if (
+      code.length < 2 ||
+      !Number.isFinite(parsedPct) ||
+      parsedPct < MIN_PROMO_DISCOUNT_PERCENT ||
+      parsedPct > MAX_PROMO_DISCOUNT_PERCENT
+    ) {
+      setFeedback({
+        type: "err",
+        text: `Saisissez un code (2 car. min.) et un pourcentage entre ${MIN_PROMO_DISCOUNT_PERCENT} et ${MAX_PROMO_DISCOUNT_PERCENT} %.`,
+      });
       return;
     }
+    const pct = clampPromoDiscountPercent(parsedPct);
     if (settings.promoCodes.some((p) => p.code.toUpperCase() === code)) {
       setFeedback({ type: "err", text: `Le code ${code} existe déjà.` });
       return;
@@ -439,8 +453,9 @@ export function AdminSettings() {
               <div className="flex items-center gap-2">
                 <input
                   type="number"
-                  min={1}
-                  max={80}
+                  min={MIN_PROMO_DISCOUNT_PERCENT}
+                  max={MAX_PROMO_DISCOUNT_PERCENT}
+                  step={1}
                   value={newPromoPct}
                   onChange={(e) => setNewPromoPct(e.target.value)}
                   className="input-field w-24"

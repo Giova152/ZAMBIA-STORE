@@ -11,32 +11,49 @@ import {
   formatPrice,
   getStyleLabel,
 } from "@/lib/format";
+import {
+  calculatePromoDiscountCents,
+  findActivePromoCode,
+  normalizePromoCode,
+} from "@/lib/promo-codes";
 import { getProductMedia } from "@/lib/product-images";
 
 export default function CartPage() {
-  const { locale, cart, cartSubtotalCents, updateCartQuantity, removeFromCart, products } =
-    useStore();
+  const {
+    locale,
+    settings,
+    cart,
+    cartSubtotalCents,
+    updateCartQuantity,
+    removeFromCart,
+    products,
+  } = useStore();
   const t = getDict(locale);
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState("");
   const [promoError, setPromoError] = useState("");
 
-  const discountCents = calculateDiscountCents(cartSubtotalCents, appliedPromo);
+  const matchedPromo = findActivePromoCode(settings.promoCodes, appliedPromo);
+  const discountCents = matchedPromo
+    ? calculatePromoDiscountCents(cartSubtotalCents, matchedPromo.discountPercent)
+    : calculateDiscountCents(cartSubtotalCents, appliedPromo);
   const shippingCents = calculateShippingCents(cartSubtotalCents - discountCents);
   const totalCents = Math.max(0, cartSubtotalCents - discountCents + shippingCents);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = promoInput.trim().toUpperCase();
+    const code = normalizePromoCode(promoInput);
     if (!code) return;
-    if (calculateDiscountCents(10000, code) > 0) {
+    const activePromo = findActivePromoCode(settings.promoCodes, code);
+    const existsInSettings = settings.promoCodes.some(
+      (promo) => normalizePromoCode(promo.code) === code
+    );
+    if (activePromo || (!existsInSettings && calculateDiscountCents(10000, code) > 0)) {
       setAppliedPromo(code);
       setPromoError("");
     } else {
       setPromoError(
-        locale === "fr"
-          ? "Code invalide. Essayez ZAMBIA10 (-10%) ou ATELIER15 (-15%)."
-          : "Invalid code. Try ZAMBIA10 (-10%) or ATELIER15 (-15%)."
+        locale === "fr" ? "Code promo invalide ou inactif." : "Invalid or inactive promo code."
       );
     }
   };

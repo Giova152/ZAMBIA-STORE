@@ -24,6 +24,11 @@ import {
   calculateShippingCents,
   formatPrice,
 } from "@/lib/format";
+import {
+  calculatePromoDiscountCents,
+  findActivePromoCode,
+  normalizePromoCode,
+} from "@/lib/promo-codes";
 import { ConsumerStudyAnswer } from "@/types/store";
 import { MastercardBadge, VisaBadge } from "@/components/PaymentIcons";
 import { StripeCardForm } from "@/components/StripeCardForm";
@@ -106,11 +111,9 @@ function CheckoutContent() {
   const [processingStep, setProcessingStep] = useState<"" | "ssl" | "3ds" | "confirm">("");
   const [error, setError] = useState("");
 
-  const matchedPromo = settings.promoCodes.find(
-    (p) => p.active && p.code.toUpperCase() === appliedPromo.trim().toUpperCase()
-  );
+  const matchedPromo = findActivePromoCode(settings.promoCodes, appliedPromo);
   const discountCents = matchedPromo
-    ? Math.round((cartSubtotalCents * matchedPromo.discountPercent) / 100)
+    ? calculatePromoDiscountCents(cartSubtotalCents, matchedPromo.discountPercent)
     : calculateDiscountCents(cartSubtotalCents, appliedPromo);
   const afterDiscount = cartSubtotalCents - discountCents;
   const shippingCents =
@@ -149,11 +152,9 @@ function CheckoutContent() {
   ];
 
   const handleApplyPromo = () => {
-    const code = promoInput.trim().toUpperCase();
+    const code = normalizePromoCode(promoInput);
     if (!code) return;
-    const found = settings.promoCodes.find(
-      (p) => p.active && p.code.toUpperCase() === code
-    );
+    const found = findActivePromoCode(settings.promoCodes, code);
     if (found) {
       setAppliedPromo(code);
       setPromoMsg(`✓ Code ${code} (-${found.discountPercent}%) appliqué`);

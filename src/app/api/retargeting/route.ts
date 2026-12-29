@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, readStoreAsync, writeStoreAsync } from "@/lib/store-server";
 import { sendCartReminderEmail } from "@/lib/email";
+import { findActivePromoCode } from "@/lib/promo-codes";
 import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
 const RetargetingSchema = z.object({
@@ -54,12 +55,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const retargetingPromoCode =
+      store.settings.retargetingPromoCode || "ZAMBIA10";
+    const retargetingPromo = findActivePromoCode(
+      store.settings.promoCodes,
+      retargetingPromoCode
+    );
     const emailResult = await sendCartReminderEmail(
       parsed.data.email,
       parsed.data.itemsSummary,
       parsed.data.subtotalCents,
-      store.settings.retargetingPromoCode || "ZAMBIA10",
-      origin
+      retargetingPromoCode,
+      origin,
+      retargetingPromo?.discountPercent ?? 10
     ).catch((err) => {
       console.error("[Email] Erreur relance panier:", err);
       return {

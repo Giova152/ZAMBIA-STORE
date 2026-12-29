@@ -14,6 +14,10 @@ import {
   sendSupportTicketEmail,
 } from "@/lib/email";
 import { hashStaffPassword } from "@/lib/staff-auth";
+import {
+  MAX_PROMO_DISCOUNT_PERCENT,
+  MIN_PROMO_DISCOUNT_PERCENT,
+} from "@/lib/promo-codes";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
 import {
@@ -349,7 +353,11 @@ const AdminActionSchema = z.discriminatedUnion("action", [
       .array(
         z.object({
           code: z.string().min(2).max(30),
-          discountPercent: z.number().int().min(1).max(80),
+          discountPercent: z
+            .number()
+            .int()
+            .min(MIN_PROMO_DISCOUNT_PERCENT)
+            .max(MAX_PROMO_DISCOUNT_PERCENT),
           active: z.boolean(),
         })
       )

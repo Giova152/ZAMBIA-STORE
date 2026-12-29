@@ -658,13 +658,18 @@ export async function sendCartReminderEmail(
   itemsSummary: string,
   subtotalCents: number,
   promoCode = "ZAMBIA10",
-  siteUrlOverride?: string
+  siteUrlOverride?: string,
+  promoDiscountPercent = 10
 ): Promise<EmailSendResult> {
   const siteUrl = getSiteUrl(siteUrlOverride);
   const safePromo = escapeHtml(promoCode);
+  const safePercent = Math.min(
+    98,
+    Math.max(1, Math.round(promoDiscountPercent || 10))
+  );
   return sendTransactionalEmail({
     to: email,
-    subject: `Votre sélection ZAMBIA STORE vous attend (-10 % avec ${promoCode})`,
+    subject: `Votre sélection ZAMBIA STORE vous attend (-${safePercent} % avec ${promoCode})`,
     html: wrapEmailLayout(
       "Votre panier sauvegardé",
       `
@@ -673,7 +678,7 @@ export async function sendCartReminderEmail(
           ${escapeHtml(itemsSummary)}<br/>
           <strong>Sous-total : ${formatPrice(subtotalCents, "fr")}</strong>
         </p>
-        <p>Profitez de <strong>-10 %</strong> avec le code <strong>${safePromo}</strong> :</p>
+        <p>Profitez de <strong>-${safePercent} %</strong> avec le code <strong>${safePromo}</strong> :</p>
         <p style="margin-top:16px;">
           <a href="${siteUrl}/commande?promo=${encodeURIComponent(promoCode)}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Finaliser ma commande</a>
         </p>

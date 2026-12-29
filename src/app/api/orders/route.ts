@@ -15,6 +15,11 @@ import {
   verifyStripePayment,
 } from "@/lib/payment-verification";
 import { calculateDiscountCents, calculateShippingCents } from "@/lib/format";
+import {
+  calculatePromoDiscountCents,
+  findActivePromoCode,
+  normalizePromoCode,
+} from "@/lib/promo-codes";
 import { Order, OrderItem } from "@/types/store";
 import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
@@ -245,12 +250,10 @@ export async function POST(req: NextRequest) {
       (sum, i) => sum + i.unitPriceCents * i.quantity,
       0
     );
-    const codeUpper = (input.promoCode || "").trim().toUpperCase();
-    const matchedPromo = store.settings.promoCodes.find(
-      (p) => p.active && p.code.toUpperCase() === codeUpper
-    );
+    const codeUpper = normalizePromoCode(input.promoCode);
+    const matchedPromo = findActivePromoCode(store.settings.promoCodes, codeUpper);
     const discountCents = matchedPromo
-      ? Math.round((subtotalCents * matchedPromo.discountPercent) / 100)
+      ? calculatePromoDiscountCents(subtotalCents, matchedPromo.discountPercent)
       : calculateDiscountCents(subtotalCents, input.promoCode);
     const afterDiscount = subtotalCents - discountCents;
     const shippingCents =
