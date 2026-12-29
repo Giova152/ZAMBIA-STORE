@@ -161,7 +161,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     subtitle: z.string().min(2).max(180),
     description: z.string().min(10).max(1500),
     category: z.enum(["classique", "oversize", "polo", "capsule"]),
-    basePriceCents: z.number().int().min(500).max(50000),
+    basePriceCents: z.number().int().min(100).max(100000),
     grammageGsm: z.number().int().min(120).max(450),
     designMotif: z.enum(["minimal", "copper_crest", "lusaka_lines", "emerald_patch", "atelier_back"]),
     initialStock: z.number().int().min(0).max(999).optional(),
@@ -197,7 +197,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     action: z.literal("update_variant_stock"),
     variantId: z.string(),
     stock: z.number().int().min(0).max(9999),
-    priceCents: z.number().int().min(500).max(50000).optional(),
+    priceCents: z.number().int().min(100).max(100000).optional(),
   }),
   z.object({
     action: z.literal("upsert_color"),
@@ -513,7 +513,7 @@ export async function POST(req: NextRequest) {
         if (input.syncVariantsPrice && priceDelta !== 0) {
           for (const v of store.variants) {
             if (v.productId === prod.id) {
-              v.priceCents = Math.max(500, v.priceCents + priceDelta);
+              v.priceCents = Math.max(100, v.priceCents + priceDelta);
             }
           }
         }
