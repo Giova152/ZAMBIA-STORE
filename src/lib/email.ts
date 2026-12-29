@@ -226,14 +226,20 @@ export function getEmailConfigStatus(
   explicitAdminEmails?: string | string[]
 ): EmailConfigStatus {
   const apiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const gmailUser = process.env.GMAIL_USER?.trim() || "";
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "").trim() || "";
+  const hasGmail = Boolean(gmailUser && gmailPass);
+
   const rawFrom = process.env.EMAIL_FROM?.trim() || "";
-  const from = rawFrom || "ZAMBIA STORE <onboarding@resend.dev>";
-  const usingTestSender = !rawFrom || /onboarding@resend\.dev/i.test(rawFrom);
+  const from =
+    rawFrom ||
+    (hasGmail ? `ZAMBIA STORE <${gmailUser}>` : "ZAMBIA STORE <onboarding@resend.dev>");
+  const usingTestSender = !hasGmail && (!rawFrom || /onboarding@resend\.dev/i.test(rawFrom));
   const missing: string[] = [];
-  if (!apiKey) missing.push("RESEND_API_KEY");
-  if (!rawFrom) missing.push("EMAIL_FROM");
+  if (!apiKey && !hasGmail) missing.push("RESEND_API_KEY ou GMAIL_USER + GMAIL_APP_PASSWORD");
+  if (!rawFrom && !hasGmail) missing.push("EMAIL_FROM");
   return {
-    configured: Boolean(apiKey && !usingTestSender),
+    configured: Boolean((apiKey && !usingTestSender) || hasGmail),
     from,
     usingTestSender,
     missing,
