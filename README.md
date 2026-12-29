@@ -18,7 +18,8 @@ Plateforme e-commerce web & mobile responsive (**Next.js 15 + React 19 + TypeScr
   - Middleware Next.js (`src/middleware.ts`) bloquant en amont les appels non authentifiés à `/api/admin` et appliquant les en-têtes HTTP de sécurité (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`)
   - Validation serveur stricte `zod` sur toutes les routes API
   - **Aucune donnée de carte bancaire ou CVC** n'est envoyée ni stockée sur le serveur
-  - Vérification cryptographique **HMAC-SHA256** des webhooks **Stripe** (`/api/webhooks/stripe`) et **FeexPay** (`/api/webhooks/feexpay`)
+  - Vérification cryptographique **HMAC-SHA256** des webhooks **Stripe** (`/api/webhooks/stripe`) et **FeexPay** (`/api/webhooks/feexpay`), avec revérification serveur du statut et du montant des paiements avant création de commande
+  - Rate limiting ciblé sur l'authentification back-office et les mutations de paiement (`src/middleware.ts`)
 - **Base de données, Auth & Stockage (Supabase)** :
   - PostgreSQL + Row Level Security (RLS) (`public.store_state`, `public.store_settings`, `public.orders`, `public.order_items`, `public.support_tickets`, `public.support_messages`, `public.profiles`, `public.user_favorites`)
   - **Supabase Auth** pour la création de comptes clients, connexion multi-appareils, réinitialisation de mot de passe et trigger automatique `on_auth_user_created`
@@ -42,7 +43,7 @@ Plateforme e-commerce web & mobile responsive (**Next.js 15 + React 19 + TypeScr
   - **Virement bancaire** : coordonnées IBAN/BIC pilotées depuis `/zsadmin`
   - Codes promo dynamiques, étude de consommation facultative, **carte de félicitations personnalisée** et **reçu officiel imprimable / PDF** (`/confirmation/[token]`)
 - **Espace client (`/compte`)** : inscription / connexion **Supabase Auth**, mot de passe oublié, historique des commandes, bouton *Recommander* et **favoris hybrides** (navigation libre sans compte + fusion automatique dans `public.user_favorites` à la connexion)
-- **Suivi (`/suivi`), SAV (`/sav`), Blog (`/blog`), Ambiance musicale** (synthèse polyphonique lo-fi contrôlable sans lecture auto), **Relance panier abandonné** (`/api/retargeting`), **Icônes réseaux sociaux officielles** en pied de page (Instagram, Facebook, TikTok, WhatsApp, X)
+- **Suivi (`/suivi`), SAV (`/sav`), Blog (`/blog`), Ambiance musicale** (3 pistes originales WAV locales *Lusaka Sunset*, *Kafue Morning Breeze*, *Atelier Velvet* ; lecteur complet lecture/pause/stop, piste précédente/suivante, volume, progression, playlist et Media Session, sans lecture automatique avec son), **Relance panier abandonné** (`/api/retargeting`), **Icônes réseaux sociaux officielles** en pied de page (Instagram, Facebook, TikTok, WhatsApp, X)
 
 ### Back-office sécurisé (`/zsadmin`)
 - **Interface pro** : notifications popup centrées + modales de confirmation (`AdminUIProvider`), zéro `alert()` / `confirm()` natif
@@ -78,10 +79,10 @@ Consultez [.env.example](.env.example) pour la liste complète :
 
 | Groupe | Variables | Rôle |
 | :--- | :--- | :--- |
-| **Admin & Session** | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET` | Authentification sécurisée `/zsadmin` |
+| **Admin & Session** | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `EDITOR_EMAIL`, `EDITOR_PASSWORD`, `SESSION_SECRET` | Authentification sécurisée `/zsadmin` |
 | **Supabase** | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_DATA_MODE=supabase` | Base PostgreSQL, Auth clients, Favoris & Storage photos |
-| **Stripe** | `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements par carte bancaire |
-| **FeexPay (MoMo)** | `FEEXPAY_API_KEY`, `FEEXPAY_SHOP_ID`, `FEEXPAY_MODE`, `FEEXPAY_WEBHOOK_SECRET` | Paiements Mobile Money Afrique de l'Ouest & Centrale (XOF) |
+| **Stripe** | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements par carte bancaire |
+| **FeexPay (MoMo)** | `FEEXPAY_API_KEY`, `FEEXPAY_SHOP_ID`, `FEEXPAY_MODE`, `FEEXPAY_WEBHOOK_SECRET`, `FEEXPAY_EUR_TO_XOF` | Paiements Mobile Money Afrique de l'Ouest & Centrale (XOF) |
 | **E-mails (Resend)** | `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations commande, alertes admin, suivi, SAV & relances panier |
 
 ---
@@ -89,5 +90,5 @@ Consultez [.env.example](.env.example) pour la liste complète :
 ## Vérification
 
 - `npm run typecheck` — Vérification TypeScript stricte
-- `npm test` — Tests unitaires
+- `npm test` — Tests unitaires (sécurité, schéma Supabase, règles de prix/livraison, garde-fous paiement & confidentialité)
 - `npm run build` — Build de production Next.js (30 routes + Middleware)

@@ -154,6 +154,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     basePriceCents: z.number().int().min(500).max(50000),
     grammageGsm: z.number().int().min(120).max(450),
     designMotif: z.enum(["minimal", "copper_crest", "lusaka_lines", "emerald_patch", "atelier_back"]),
+    initialStock: z.number().int().min(0).max(999).optional(),
     frontImage: z.string().max(300).optional(),
     backImage: z.string().max(300).optional(),
   }),
@@ -417,12 +418,19 @@ export async function POST(req: NextRequest) {
           backImage: input.backImage || undefined,
           createdAt: now,
         };
-        store.products.unshift(newProd);
-
         // Create default variants for published colors (S, M, L, XL)
         const pubColors = store.colors.filter((c) => c.status === "published").slice(0, 3);
+        const variantColors = pubColors.length > 0 ? pubColors : store.colors.slice(0, 1);
+        if (variantColors.length === 0) {
+          return NextResponse.json(
+            { error: "Créez d'abord au moins un coloris dans l'onglet Couleurs avant d'ajouter un produit." },
+            { status: 400 }
+          );
+        }
+        store.products.unshift(newProd);
+        const initialStock = input.initialStock ?? 12;
         const defaultSizes: Array<"S" | "M" | "L" | "XL"> = ["S", "M", "L", "XL"];
-        for (const col of pubColors) {
+        for (const col of variantColors) {
           for (const size of defaultSizes) {
             store.variants.push({
               id: `var-${newProd.id}-${col.id}-${size}`,
@@ -433,8 +441,8 @@ export async function POST(req: NextRequest) {
               material: "Coton bio peigné",
               style: newProd.stylesAvailable[0],
               priceCents: input.basePriceCents,
-              stock: 12,
-              status: "active",
+              stock: initialStock,
+              status: initialStock > 0 ? "active" : "out_of_stock",
             });
           }
         }

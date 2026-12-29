@@ -692,16 +692,31 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-3 text-zinc-900 hover:text-copper-600"
+                  disabled={!activeVariant || activeVariant.stock <= 0 || quantity <= 1}
+                  className="px-3 text-zinc-900 hover:text-copper-600 disabled:opacity-40"
                   aria-label="Diminuer"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
-                <span className="w-8 text-center text-sm font-extrabold">{quantity}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.max(1, maxStock)}
+                  value={quantity}
+                  disabled={!activeVariant || activeVariant.stock <= 0}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    if (Number.isNaN(parsed)) return;
+                    setQuantity(Math.min(Math.max(1, maxStock), Math.max(1, parsed)));
+                  }}
+                  aria-label={t.product.quantity}
+                  className="w-12 border-x border-zinc-200 bg-transparent py-1 text-center text-sm font-extrabold text-zinc-950 outline-none disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.min(Math.max(1, maxStock), q + 1))}
-                  className="px-3 text-zinc-900 hover:text-copper-600"
+                  disabled={!activeVariant || activeVariant.stock <= 0 || quantity >= maxStock}
+                  className="px-3 text-zinc-900 hover:text-copper-600 disabled:opacity-40"
                   aria-label="Augmenter"
                 >
                   <Plus className="h-4 w-4" />
@@ -858,6 +873,28 @@ export default function ProductDetailPage() {
               {formatPrice(lineTotalCents, locale)}
             </p>
           </div>
+          <div className="flex items-center gap-1.5">
+            <div className="inline-flex h-10 items-center rounded-lg border border-zinc-300 bg-white">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                disabled={!activeVariant || activeVariant.stock <= 0 || quantity <= 1}
+                aria-label="Diminuer"
+                className="px-2 text-zinc-900 disabled:opacity-40"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-6 text-center text-xs font-extrabold">{quantity}</span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(Math.max(1, maxStock), q + 1))}
+                disabled={!activeVariant || activeVariant.stock <= 0 || quantity >= maxStock}
+                aria-label="Augmenter"
+                className="px-2 text-zinc-900 disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
           <button
             type="button"
             disabled={!activeVariant || activeVariant.stock <= 0}
@@ -867,6 +904,7 @@ export default function ProductDetailPage() {
             <ShoppingBag className="h-4 w-4" />
             {locale === "fr" ? "Ajouter" : "Add"}
           </button>
+          </div>
         </div>
       </div>
 

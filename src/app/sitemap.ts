@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
-import { readStore } from "@/lib/store-server";
+import { readStoreAsync } from "@/lib/store-server";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://zambia-store.com";
-  const store = readStore();
+  const store = await readStoreAsync();
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [

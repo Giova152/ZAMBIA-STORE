@@ -36,8 +36,9 @@ export default function SavPage() {
   const [formError, setFormError] = useState("");
   const [createdTicket, setCreatedTicket] = useState<SupportTicket | null>(null);
 
-  // Ticket lookup
-  const [lookupInput, setLookupInput] = useState("SAV-2026-019");
+  // Ticket lookup (numéro + e-mail requis pour protéger la confidentialité)
+  const [lookupInput, setLookupInput] = useState("");
+  const [lookupEmail, setLookupEmail] = useState(currentUser?.email || "");
   const [foundTicket, setFoundTicket] = useState<SupportTicket | null>(null);
   const [lookupError, setLookupError] = useState("");
 
@@ -111,24 +112,24 @@ export default function SavPage() {
     setLookupError("");
     setReplyFeedback(null);
     setReplyBody("");
-    const q = lookupInput.trim();
-    if (!q) return;
-    const isEmail = q.includes("@");
-    const url = isEmail
-      ? `/api/tickets?email=${encodeURIComponent(q)}`
-      : `/api/tickets?ticketNumber=${encodeURIComponent(q)}`;
+    const ticketNumber = lookupInput.trim();
+    const email = lookupEmail.trim();
+    if (!ticketNumber || !email) {
+      setLookupError(
+        "Indiquez le numéro de ticket et l'e-mail utilisé lors de la demande."
+      );
+      return;
+    }
+    const url = `/api/tickets?ticketNumber=${encodeURIComponent(
+      ticketNumber
+    )}&email=${encodeURIComponent(email)}`;
     const res = await fetch(url);
     const data = await res.json();
-    if (!res.ok) {
+    if (!res.ok || !data.ticket) {
       setFoundTicket(null);
       setLookupError(data.error || "Ticket introuvable.");
-    } else if (data.ticket) {
-      setFoundTicket(data.ticket);
-    } else if (data.tickets?.length > 0) {
-      setFoundTicket(data.tickets[0]);
     } else {
-      setFoundTicket(null);
-      setLookupError("Aucun ticket associé à cet e-mail.");
+      setFoundTicket(data.ticket);
     }
   };
 
@@ -137,7 +138,9 @@ export default function SavPage() {
     setRefreshingTicket(true);
     try {
       const res = await fetch(
-        `/api/tickets?ticketNumber=${encodeURIComponent(foundTicket.ticketNumber)}`,
+        `/api/tickets?ticketNumber=${encodeURIComponent(
+          foundTicket.ticketNumber
+        )}&email=${encodeURIComponent(foundTicket.requesterEmail)}`,
         { cache: "no-store" }
       );
       const data = await res.json();
@@ -204,15 +207,15 @@ export default function SavPage() {
       q: locale === "fr" ? "Quels moyens de paiement acceptez-vous ?" : "Which payment methods do you accept?",
       a:
         locale === "fr"
-          ? "Nous acceptons les cartes Visa et Mastercard, Mobile Money (Orange, MTN, Airtel, Wave) ainsi que le virement bancaire. Toutes les transactions sont chiffrées SSL et aucune donnée de carte n'est stockée."
-          : "We accept Visa, Mastercard, Mobile Money (Orange, MTN, Airtel, Wave), and bank transfer. All payments are SSL encrypted and no card data is ever stored.",
+          ? "Nous acceptons les cartes Visa et Mastercard, Mobile Money (MTN MoMo, Moov Money, Orange Money, Mixx by Yas, Free Money, Celtiis Cash selon le pays) ainsi que le virement bancaire. Toutes les transactions sont chiffrées SSL et aucune donnée de carte n'est stockée."
+          : "We accept Visa, Mastercard, Mobile Money (MTN MoMo, Moov Money, Orange Money, Mixx by Yas, Free Money, Celtiis Cash depending on country), and bank transfer. All payments are SSL encrypted and no card data is ever stored.",
     },
     {
       q: locale === "fr" ? "Quels sont les délais de retour et d'échange ?" : "What is the return & exchange window?",
       a:
         locale === "fr"
           ? "Vous bénéficiez d'une garantie 30 jours satisfait ou remboursé (échange ou remboursement) sur les articles non personnalisés. Les pièces floquées sur mesure sont couvertes en cas de défaut qualité."
-          : "Non-customized items can be exchanged within 14 days. Custom-printed pieces undergo quality inspection prior to dispatch.",
+          : "Non-customized items benefit from a 30-day satisfaction or money-back guarantee. Custom-printed pieces are covered in case of quality defects.",
     },
   ];
 
@@ -429,17 +432,26 @@ export default function SavPage() {
               <MessageSquare className="h-4 w-4 text-copper-600" />
               {locale === "fr" ? "Suivre un ticket SAV" : "Track a Support Ticket"}
             </h2>
-            <form onSubmit={handleLookup} className="mt-3 flex gap-2">
+            <form onSubmit={handleLookup} className="mt-3 space-y-2">
               <input
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="SAV-2026-019 ou e-mail"
+                placeholder={locale === "fr" ? "Numéro de ticket (ex. SAV-2026-001)" : "Ticket number (e.g. SAV-2026-001)"}
                 className="input-field text-xs"
               />
-              <button type="submit" className="btn-secondary px-4 py-2 text-xs">
-                <Search className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={lookupEmail}
+                  onChange={(e) => setLookupEmail(e.target.value)}
+                  placeholder={locale === "fr" ? "E-mail de la demande" : "Request email address"}
+                  className="input-field text-xs"
+                />
+                <button type="submit" className="btn-secondary px-4 py-2 text-xs">
+                  <Search className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </form>
             {lookupError && <p className="mt-2 text-xs text-red-600">{lookupError}</p>}
 

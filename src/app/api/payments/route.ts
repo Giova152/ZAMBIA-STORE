@@ -29,6 +29,15 @@ export async function POST(req: NextRequest) {
     }
 
     const { method, cardBrand, cardLast4, mobileOperator } = parsed.data;
+    const demoAllowed =
+      process.env.NODE_ENV !== "production" ||
+      process.env.ALLOW_DEMO_PAYMENTS === "true";
+    if (method !== "bank_transfer_demo" && !demoAllowed) {
+      return NextResponse.json(
+        { error: "Ce moyen de paiement de démonstration n'est pas activé en production." },
+        { status: 403 }
+      );
+    }
     const prefix =
       method === "demo_sandbox"
         ? "PAY-CB"

@@ -10,8 +10,13 @@ import {
 } from "@/lib/store-server";
 import { getSupabaseAdminClient, isSupabaseConfigured } from "@/lib/supabase";
 import { sendOrderConfirmationEmails } from "@/lib/email";
+import {
+  verifyFeexPayPayment,
+  verifyStripePayment,
+} from "@/lib/payment-verification";
 import { calculateDiscountCents, calculateShippingCents } from "@/lib/format";
 import { Order, OrderItem } from "@/types/store";
+import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
 const CreateOrderSchema = z.object({
   userId: z.string().optional(),
@@ -73,6 +78,12 @@ const CreateOrderSchema = z.object({
   websiteHoneypot: z.string().max(0).optional(),
 });
 
+/** Retire les champs internes avant de renvoyer une commande au client. */
+function toPublicOrder(order: Order): Omit<Order, "internalNotes"> {
+  const { internalNotes: _internalNotes, ...publicOrder } = order;
+  return publicOrder;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get("reference")?.trim().toUpperCase();
@@ -87,7 +98,7 @@ export async function GET(req: NextRequest) {
     if (!order) {
       return NextResponse.json({ error: "Commande introuvable." }, { status: 404 });
     }
-    return NextResponse.json({ order });
+    return NextResponse.json({ order: toPublicOrder(order) });
   }
 
   if (reference && email) {
@@ -102,7 +113,7 @@ export async function GET(req: NextRequest) {
         { status: 404 }
       );
     }
-    return NextResponse.json({ order });
+    return NextResponse.json({ order: toPublicOrder(order) });
   }
 
   if (userId || email) {
@@ -141,7 +152,7 @@ export async function GET(req: NextRequest) {
           o.userId === verifiedUser.id ||
           (verifiedEmail && o.customerEmail.toLowerCase() === verifiedEmail)
       );
-      return NextResponse.json({ orders });
+      return NextResponse.json({ orders: orders.map(toPublicOrder) });
     }
 
     // Mode démo local (sans Supabase Auth)
@@ -150,7 +161,7 @@ export async function GET(req: NextRequest) {
         (userId && o.userId === userId) ||
         (email && o.customerEmail.toLowerCase() === email)
     );
-    return NextResponse.json({ orders });
+    return NextResponse.json({ orders: orders.map(toPublicOrder) });
   }
 
   return NextResponse.json(
@@ -161,6 +172,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIpFromHeaders(req.headers);
+    if (!checkRateLimit(`order-create:${ip}`, { max: 15, windowMs: 10 * 60 * 1000 }).allowed) {
+      return NextResponse.json(
+        { error: "Trop de tentatives de commande. Veuillez réessayer dans quelques minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = CreateOrderSchema.safeParse(body);
     if (!parsed.success) {
@@ -174,7 +193,7 @@ export async function POST(req: NextRequest) {
     const store = await readStoreAsync();
     const orderItems: OrderItem[] = [];
 
-    // Validate stock & recalculate prices server-side
+    // Validate stock & recalculate prices server-side (aucune mutation avant paiement vérifié)
     for (const item of input.items) {
       const variant = store.variants.find((v) => v.id === item.variantId);
       if (!variant || variant.status === "disabled") {
@@ -222,15 +241,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Decrement variant stock
-    for (const item of input.items) {
-      const variant = store.variants.find((v) => v.id === item.variantId)!;
-      variant.stock = Math.max(0, variant.stock - item.quantity);
-      if (variant.stock === 0) {
-        variant.status = "out_of_stock";
-      }
-    }
-
     const subtotalCents = orderItems.reduce(
       (sum, i) => sum + i.unitPriceCents * i.quantity,
       0
@@ -252,13 +262,108 @@ export async function POST(req: NextRequest) {
     const totalCents = Math.max(0, afterDiscount + shippingCents);
 
     const now = new Date().toISOString();
+    let paymentRef = "";
+    let initialStatus: Order["status"] = "en_attente_paiement";
+    let initialStatusLabel = "Commande enregistrée — en attente de virement bancaire";
+
+    if (input.paymentMethod === "stripe") {
+      const paymentIntentId = (
+        input.stripePaymentIntentId ||
+        input.paymentIntentId ||
+        ""
+      ).trim();
+      if (!paymentIntentId) {
+        return NextResponse.json(
+          { error: "Référence de paiement carte manquante." },
+          { status: 400 }
+        );
+      }
+      if (store.orders.some((o) => o.paymentRef === paymentIntentId)) {
+        return NextResponse.json(
+          { error: "Ce paiement a déjà été utilisé pour une commande." },
+          { status: 409 }
+        );
+      }
+      const verification = await verifyStripePayment(paymentIntentId, totalCents);
+      if (!verification.ok) {
+        return NextResponse.json(
+          { error: verification.error },
+          {
+            status:
+              verification.status === "unconfigured"
+                ? 503
+                : verification.status === "pending"
+                  ? 409
+                  : 402,
+          }
+        );
+      }
+      paymentRef = verification.paymentRef;
+      initialStatus = "payee";
+      initialStatusLabel = "Paiement carte bancaire (Stripe) confirmé";
+    } else if (input.paymentMethod === "feexpay_momo") {
+      const reference = (input.feexpayReference || "").trim();
+      if (!reference) {
+        return NextResponse.json(
+          { error: "Référence de paiement Mobile Money manquante." },
+          { status: 400 }
+        );
+      }
+      if (store.orders.some((o) => o.paymentRef === reference)) {
+        return NextResponse.json(
+          { error: "Ce paiement Mobile Money a déjà été utilisé pour une commande." },
+          { status: 409 }
+        );
+      }
+      const verification = await verifyFeexPayPayment(reference, totalCents);
+      if (!verification.ok) {
+        return NextResponse.json(
+          { error: verification.error },
+          {
+            status:
+              verification.status === "unconfigured"
+                ? 503
+                : verification.status === "pending"
+                  ? 409
+                  : 402,
+          }
+        );
+      }
+      paymentRef = verification.paymentRef;
+      initialStatus = "payee";
+      initialStatusLabel = "Paiement Mobile Money (FeexPay) confirmé";
+    } else if (input.paymentMethod === "bank_transfer_demo") {
+      paymentRef = `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
+      initialStatus = "en_attente_paiement";
+      initialStatusLabel = "Commande enregistrée — en attente de virement bancaire";
+    } else {
+      const demoAllowed =
+        process.env.NODE_ENV !== "production" ||
+        process.env.ALLOW_DEMO_PAYMENTS === "true";
+      if (!demoAllowed) {
+        return NextResponse.json(
+          { error: "Ce moyen de paiement de démonstration n'est pas activé en production." },
+          { status: 400 }
+        );
+      }
+      paymentRef = `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
+      initialStatus = "payee";
+      initialStatusLabel = "Paiement confirmé (mode démonstration)";
+    }
+
+    // Decrement variant stock now that payment is validated
+    for (const item of input.items) {
+      const variant = store.variants.find((v) => v.id === item.variantId)!;
+      variant.stock = Math.max(0, variant.stock - item.quantity);
+      if (variant.stock === 0) {
+        variant.status = "out_of_stock";
+      }
+    }
+
     const reference = generateOrderReference(store.orders.length);
     const trackingToken = `trk-${Date.now().toString(36)}-${Math.random()
       .toString(36)
       .slice(2, 8)}`;
-
-    const initialStatus =
-      input.paymentMethod === "bank_transfer_demo" ? "en_attente_paiement" : "payee";
 
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
@@ -278,11 +383,7 @@ export async function POST(req: NextRequest) {
       currency: "EUR",
       status: initialStatus,
       paymentMethod: input.paymentMethod,
-      paymentRef:
-        input.feexpayReference ||
-        input.stripePaymentIntentId ||
-        input.paymentIntentId ||
-        `ZMB-PAY-${Math.floor(100000 + Math.random() * 900000)}`,
+      paymentRef,
       purchaseMotivation:
         input.purchaseMotivation || input.consumerAnswer?.motivation,
       consumerAnswer: input.consumerAnswer
@@ -295,10 +396,7 @@ export async function POST(req: NextRequest) {
       timeline: [
         {
           status: initialStatus,
-          label:
-            initialStatus === "payee"
-              ? "Paiement confirmé"
-              : "Commande enregistrée — en attente de virement bancaire",
+          label: initialStatusLabel,
           date: now,
           completed: true,
         },

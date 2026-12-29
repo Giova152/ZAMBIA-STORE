@@ -53,13 +53,20 @@ export function middleware(req: NextRequest) {
   const ip = getClientIP(req);
 
   // ================================================================
-  // 1. RATE LIMITING sur les routes sensibles
+  // 1. RATE LIMITING ciblé (auth back-office + mutations de paiement)
+  //    Ne jamais limiter les GET de polling FeexPay ni les appels admin
+  //    authentifiés (sinon le back-office se bloque après 10 actions).
   // ================================================================
-  const sensitiveRoutes = ["/api/auth/admin", "/api/payments", "/api/webhooks/stripe", "/api/admin"];
-  const isSensitive = sensitiveRoutes.some((route) => pathname.startsWith(route));
+  const isAdminAuth = pathname.startsWith("/api/auth/admin");
+  const isPaymentMutation =
+    pathname.startsWith("/api/payments") && req.method !== "GET";
 
-  if (isSensitive) {
-    const { allowed, remaining } = checkRateLimit(ip);
+  if (isAdminAuth || isPaymentMutation) {
+    const scope = isAdminAuth ? "auth-admin" : "payments";
+    const { allowed } = checkRateLimit(`${scope}:${ip}`, {
+      max: isAdminAuth ? 10 : 20,
+      windowMs: 15 * 60 * 1000,
+    });
     if (!allowed) {
       return NextResponse.json(
         { error: "Trop de tentatives. Veuillez réessayer plus tard." },

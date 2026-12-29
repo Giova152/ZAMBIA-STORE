@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, readStoreAsync, writeStoreAsync } from "@/lib/store-server";
 import { sendCartReminderEmail } from "@/lib/email";
+import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
 const RetargetingSchema = z.object({
   email: z.string().email(),
@@ -12,6 +13,14 @@ const RetargetingSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIpFromHeaders(req.headers);
+    if (!checkRateLimit(`retargeting:${ip}`, { max: 3, windowMs: 10 * 60 * 1000 }).allowed) {
+      return NextResponse.json(
+        { emailSent: false, error: "Trop de demandes de rappel. Veuillez réessayer plus tard." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = RetargetingSchema.safeParse(body);
     if (!parsed.success) {
@@ -19,6 +28,12 @@ export async function POST(req: NextRequest) {
     }
 
     const store = await readStoreAsync();
+    if (!store.settings.retargetingEnabled) {
+      return NextResponse.json(
+        { emailSent: false, error: "La relance panier est désactivée." },
+        { status: 403 }
+      );
+    }
     appendAuditLog(store, {
       actorEmail: parsed.data.email,
       action: "retargeting.cart_reminder_opted_in",
@@ -29,10 +44,15 @@ export async function POST(req: NextRequest) {
       ).toFixed(2)} €) : ${parsed.data.itemsSummary}`,
     });
     await writeStoreAsync(store);
-    const origin =
-      process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-      req.headers.get("origin") ||
-      req.nextUrl.origin;
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+    let origin = req.nextUrl.origin;
+    if (configuredSiteUrl) {
+      try {
+        origin = new URL(configuredSiteUrl).origin;
+      } catch {
+        origin = req.nextUrl.origin;
+      }
+    }
 
     const emailResult = await sendCartReminderEmail(
       parsed.data.email,

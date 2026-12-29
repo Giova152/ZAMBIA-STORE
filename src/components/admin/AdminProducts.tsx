@@ -90,6 +90,7 @@ export function AdminProducts() {
     category: "classique" as const,
     price: "39",
     gsm: "220",
+    initialStock: "12",
     frontImage: "",
     backImage: "",
   });
@@ -190,6 +191,7 @@ export function AdminProducts() {
         category: newProd.category,
         basePriceCents: Math.round(Number(newProd.price || 0) * 100),
         grammageGsm: Number(newProd.gsm || 220),
+        initialStock: Math.max(0, Math.floor(Number(newProd.initialStock || 0))),
         designMotif: "minimal",
         frontImage: newProd.frontImage || undefined,
         backImage: newProd.backImage || undefined,
@@ -205,6 +207,7 @@ export function AdminProducts() {
         category: "classique",
         price: "39",
         gsm: "220",
+        initialStock: "12",
         frontImage: "",
         backImage: "",
       });
@@ -405,6 +408,26 @@ export function AdminProducts() {
               className="input-field"
             />
           </div>
+          <div>
+            <label className="text-[11px] font-bold text-zinc-700 block mb-1">
+              Quantité initiale par variante
+            </label>
+            <input
+              required
+              type="number"
+              min="0"
+              max="999"
+              value={newProd.initialStock}
+              onChange={(e) =>
+                setNewProd({ ...newProd, initialStock: e.target.value })
+              }
+              placeholder="12"
+              className="input-field"
+            />
+            <p className="mt-1 text-[10px] leading-snug text-zinc-500">
+              Stock appliqué à chaque taille (S, M, L, XL) et coloris publié.
+            </p>
+          </div>
           <div className="lg:col-span-2">
             <label className="text-[11px] font-bold text-zinc-700 block mb-1">
               Sous-titre
@@ -488,7 +511,16 @@ export function AdminProducts() {
                         {p.title}
                       </h3>
                       <p className="text-xs text-zinc-600">
-                        {p.category.toUpperCase()} • {p.grammageGsm} g/m² • {p.variants.length} variante(s)
+                        {p.category.toUpperCase()} • {p.grammageGsm} g/m² • {p.variants.length} variante(s) •{" "}
+                        <span
+                          className={
+                            p.variants.reduce((sum, v) => sum + v.stock, 0) > 0
+                              ? "font-semibold text-emeraldBrand-700"
+                              : "font-semibold text-red-600"
+                          }
+                        >
+                          {p.variants.reduce((sum, v) => sum + v.stock, 0)} unité(s) en stock
+                        </span>
                       </p>
                     </div>
                   </div>

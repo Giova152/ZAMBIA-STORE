@@ -9,24 +9,55 @@
  */
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
-const MAX_ATTEMPTS = 10;
-const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_MAX_ATTEMPTS = 10;
+const DEFAULT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_TRACKED_KEYS = 5000;
 
-export function checkRateLimit(identifier: string): { allowed: boolean; remaining: number } {
+export interface RateLimitOptions {
+  max?: number;
+  windowMs?: number;
+}
+
+export function getClientIpFromHeaders(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return (
+    headers.get("x-real-ip")?.trim() ||
+    headers.get("cf-connecting-ip")?.trim() ||
+    "unknown"
+  );
+}
+
+export function checkRateLimit(
+  identifier: string,
+  options: RateLimitOptions = {}
+): { allowed: boolean; remaining: number } {
+  const max = Math.max(1, options.max ?? DEFAULT_MAX_ATTEMPTS);
+  const windowMs = Math.max(1000, options.windowMs ?? DEFAULT_WINDOW_MS);
   const now = Date.now();
-  const entry = attempts.get(identifier);
 
-  if (!entry || entry.resetAt < now) {
-    attempts.set(identifier, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, remaining: MAX_ATTEMPTS - 1 };
+  if (attempts.size > MAX_TRACKED_KEYS) {
+    for (const [key, value] of attempts) {
+      if (value.resetAt < now) attempts.delete(key);
+    }
+    if (attempts.size > MAX_TRACKED_KEYS) attempts.clear();
   }
 
-  if (entry.count >= MAX_ATTEMPTS) {
+  const entry = attempts.get(identifier);
+  if (!entry || entry.resetAt < now) {
+    attempts.set(identifier, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1 };
+  }
+
+  if (entry.count >= max) {
     return { allowed: false, remaining: 0 };
   }
 
   entry.count += 1;
-  return { allowed: true, remaining: MAX_ATTEMPTS - entry.count };
+  return { allowed: true, remaining: max - entry.count };
 }
 
 export function resetRateLimit(identifier: string): void {

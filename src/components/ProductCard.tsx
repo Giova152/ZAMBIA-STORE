@@ -88,7 +88,13 @@ export function ProductCard({ product }: ProductCardProps) {
           href={`/produit/${product.slug}`}
           className="absolute bottom-3 left-3 right-3 translate-y-2 rounded-xl bg-zinc-950/90 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white opacity-0 backdrop-blur-sm transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"
         >
-          {locale === "fr" ? "Personnaliser & Choisir taille" : "Customize & Select Size"}
+          {totalStock > 0
+            ? locale === "fr"
+              ? "Personnaliser & Choisir taille"
+              : "Customize & Select Size"
+            : locale === "fr"
+            ? "Voir le produit"
+            : "View product"}
         </Link>
       </div>
 
@@ -120,9 +126,17 @@ export function ProductCard({ product }: ProductCardProps) {
             {totalStock > 0
               ? locale === "fr"
                 ? "● En stock"
+                : locale === "es"
+                ? "● En stock"
+                : locale === "pt"
+                ? "● Em stock"
                 : "● In stock"
               : locale === "fr"
-              ? "● Rupture"
+              ? "● Rupture de stock"
+              : locale === "es"
+              ? "● Agotado"
+              : locale === "pt"
+              ? "● Esgotado"
               : "● Sold out"}
           </span>
         </div>

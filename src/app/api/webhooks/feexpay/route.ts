@@ -9,18 +9,23 @@ import {
 import { checkFeexPayStatus, getFeexPayConfig } from "@/lib/feexpay";
 import { sendOrderStatusUpdateEmail } from "@/lib/email";
 
-function verifyFeexPaySignature(rawBody: string, req: NextRequest): boolean {
-  const secret = process.env.FEEXPAY_WEBHOOK_SECRET?.trim();
-  if (!secret) return true;
+type WebhookSignatureStatus = "valid" | "missing" | "invalid";
 
+function verifyFeexPaySignature(
+  rawBody: string,
+  req: NextRequest
+): WebhookSignatureStatus {
+  const secret = process.env.FEEXPAY_WEBHOOK_SECRET?.trim();
   const headerSig =
     req.headers.get("x-feexpay-signature") ||
     req.headers.get("feexpay-signature") ||
     req.headers.get("x-webhook-signature") ||
     "";
 
-  // Si aucun en-tête de signature n'est transmis par FeexPay, on s'appuie sur la double vérification API ci-dessous
-  if (!headerSig) return true;
+  // Sans secret configuré, on ne peut pas valider la signature : le webhook
+  // ne sera accepté que si la vérification serveur-à-serveur FeexPay réussit.
+  if (!secret) return "missing";
+  if (!headerSig) return "missing";
 
   const cleanSig = headerSig.replace(/^sha256=/i, "").trim();
   const expectedHex = crypto
@@ -31,10 +36,10 @@ function verifyFeexPaySignature(rawBody: string, req: NextRequest): boolean {
   try {
     const a = Buffer.from(cleanSig, "utf8");
     const b = Buffer.from(expectedHex, "utf8");
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
+    if (a.length !== b.length) return "invalid";
+    return crypto.timingSafeEqual(a, b) ? "valid" : "invalid";
   } catch {
-    return false;
+    return "invalid";
   }
 }
 
@@ -48,7 +53,8 @@ function verifyFeexPaySignature(rawBody: string, req: NextRequest): boolean {
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
-    if (!verifyFeexPaySignature(rawBody, req)) {
+    const signatureStatus = verifyFeexPaySignature(rawBody, req);
+    if (signatureStatus === "invalid") {
       return NextResponse.json({ error: "Signature webhook invalide" }, { status: 401 });
     }
 
@@ -72,14 +78,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, ignored: "no_reference" });
     }
 
-    // Vérification serveur-à-serveur auprès de FeexPay pour éviter les faux webhooks
+    // Vérification serveur-à-serveur auprès de FeexPay pour éviter les faux webhooks.
+    // Si la signature HMAC n'est pas vérifiée, cette vérification devient obligatoire.
     let verifiedStatus = incomingStatus;
+    let serverVerified = false;
     const cfg = getFeexPayConfig();
     if (cfg.configured) {
       const check = await checkFeexPayStatus(reference);
       if (check.ok) {
         verifiedStatus = check.status;
+        serverVerified = true;
       }
+    }
+
+    if (signatureStatus !== "valid" && !serverVerified) {
+      console.warn(
+        "[FeexPay Webhook] Notification non vérifiée (signature absente et vérification API impossible)."
+      );
+      return NextResponse.json(
+        { error: "Notification non vérifiable." },
+        { status: 503 }
+      );
     }
 
     const store = await readStoreAsync();

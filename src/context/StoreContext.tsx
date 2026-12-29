@@ -407,22 +407,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  const getVariantStock = useCallback(
+    (variantId: string): number | null => {
+      const variant = variants.find((v) => v.id === variantId);
+      return variant ? variant.stock : null;
+    },
+    [variants]
+  );
+
   const addToCart = useCallback((item: Omit<CartItem, "id">, openDrawer = true) => {
     setCart((prev) => {
+      const stock = getVariantStock(item.variantId);
       const existing = prev.find(
         (c) =>
           c.variantId === item.variantId &&
           (c.customPrintText || "") === (item.customPrintText || "")
       );
       if (existing) {
-        return prev.map((c) =>
-          c.id === existing.id ? { ...c, quantity: c.quantity + item.quantity } : c
-        );
+        return prev.map((c) => {
+          if (c.id !== existing.id) return c;
+          const merged = c.quantity + item.quantity;
+          const clamped = stock != null ? Math.max(1, Math.min(stock, merged)) : merged;
+          return { ...c, quantity: clamped };
+        });
       }
+      const initialQty =
+        stock != null ? Math.max(1, Math.min(stock, item.quantity)) : item.quantity;
       return [
         ...prev,
         {
           ...item,
+          quantity: initialQty,
           id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         },
       ];
@@ -430,15 +445,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (openDrawer) {
       setCartDrawerOpen(true);
     }
-  }, []);
+  }, [getVariantStock]);
 
   const updateCartQuantity = useCallback((itemId: string, quantity: number) => {
     if (quantity <= 0) {
       setCart((prev) => prev.filter((c) => c.id !== itemId));
       return;
     }
-    setCart((prev) => prev.map((c) => (c.id === itemId ? { ...c, quantity } : c)));
-  }, []);
+    setCart((prev) =>
+      prev.map((c) => {
+        if (c.id !== itemId) return c;
+        const stock = getVariantStock(c.variantId);
+        const clamped = stock != null ? Math.max(1, Math.min(stock, quantity)) : quantity;
+        return { ...c, quantity: clamped };
+      })
+    );
+  }, [getVariantStock]);
 
   const removeFromCart = useCallback((itemId: string) => {
     setCart((prev) => prev.filter((c) => c.id !== itemId));

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import Stripe from "stripe";
+import {
+  appendAuditLog,
+  readStoreAsync,
+  syncOrderToSupabase,
+  writeStoreAsync,
+} from "@/lib/store-server";
+import { sendOrderStatusUpdateEmail } from "@/lib/email";
 
 /**
  * Webhook Stripe — reçoit les événements de paiement.
@@ -61,25 +68,97 @@ export async function POST(req: NextRequest) {
 
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
 
-  switch (event.type) {
-    case "payment_intent.succeeded": {
-      console.log(
-        `[Webhook] Paiement réussi : PI=${paymentIntent.id} Montant=${paymentIntent.amount} ${paymentIntent.currency}`
-      );
-      // TODO : Marquer la commande comme payée dans ta base de données (Supabase / fichier JSON)
-      // Exemple : await updateOrderByPaymentIntent(paymentIntent.id, "paid");
-      break;
-    }
-    case "payment_intent.payment_failed": {
-      console.warn(
-        `[Webhook] Paiement échoué : PI=${paymentIntent.id}`
-      );
-      // TODO : Marquer la commande comme échouée
-      break;
-    }
-    default:
-      break;
-  }
+  try {
+    const store = await readStoreAsync();
+    const order = store.orders.find(
+      (o) => o.paymentRef === paymentIntent.id
+    );
 
-  return NextResponse.json({ received: true });
+    if (!order) {
+      // Le webhook peut arriver avant l'enregistrement de la commande :
+      // la création de commande revérifie de toute façon le PaymentIntent.
+      return NextResponse.json({ received: true, matched: false });
+    }
+
+    if (paymentIntent.metadata?.source !== "zambia-store-checkout") {
+      return NextResponse.json({ received: true, matched: false });
+    }
+
+    const now = new Date().toISOString();
+    let changed = false;
+
+    if (event.type === "payment_intent.succeeded") {
+      if (
+        paymentIntent.amount !== order.totalCents ||
+        (paymentIntent.currency || "").toLowerCase() !== "eur"
+      ) {
+        console.warn(
+          "[Webhook] Montant/devise Stripe incohérent avec la commande",
+          order.reference
+        );
+        return NextResponse.json({ received: true, matched: true, changed: false });
+      }
+      if (
+        order.status === "en_attente_paiement" ||
+        order.status === "brouillon"
+      ) {
+        order.status = "payee";
+        order.timeline = order.timeline.map((step) =>
+          step.status === "payee" || step.status === "en_attente_paiement"
+            ? {
+                ...step,
+                status: "payee",
+                label: "Paiement carte bancaire (Stripe) confirmé",
+                date: step.date || now,
+                completed: true,
+              }
+            : step
+        );
+        changed = true;
+      }
+    } else if (event.type === "payment_intent.payment_failed") {
+      if (order.status === "en_attente_paiement") {
+        order.status = "annulee";
+        order.timeline = order.timeline.map((step) =>
+          step.status === "en_attente_paiement"
+            ? {
+                ...step,
+                label: "Paiement carte bancaire échoué",
+                date: now,
+                completed: false,
+              }
+            : step
+        );
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      appendAuditLog(store, {
+        actorEmail: "webhook@stripe.com",
+        action: `stripe.webhook.${event.type}`,
+        entityType: "order",
+        entityId: order.reference,
+        details: `Webhook Stripe (${paymentIntent.id}) -> statut commande : ${order.status}`,
+      });
+      await writeStoreAsync(store);
+      await syncOrderToSupabase(order);
+      await sendOrderStatusUpdateEmail(order).catch((err) =>
+        console.error("[Stripe Webhook] Erreur envoi e-mail:", err)
+      );
+    }
+
+    return NextResponse.json({
+      received: true,
+      matched: true,
+      changed,
+      status: order.status,
+    });
+  } catch (err) {
+    console.error("[POST /api/webhooks/stripe]", err);
+    return NextResponse.json(
+      { error: "Webhook processing error" },
+      { status: 500 }
+    );
+  }
 }

@@ -14,19 +14,27 @@ export interface AdminSessionPayload {
   exp: number;
 }
 
-function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "zambia-store-local-dev-secret-change-in-production-2026"
-  );
+function getSessionSecret(): string | null {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+
+  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceRole) return serviceRole;
+
+  if (process.env.NODE_ENV === "production") {
+    console.error(
+      "[Auth] SESSION_SECRET manquante en production : sessions back-office désactivées."
+    );
+    return null;
+  }
+
+  return "zambia-store-local-dev-secret-change-in-production-2026";
 }
 
-function sign(data: string): string {
-  return crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(data)
-    .digest("base64url");
+function sign(data: string): string | null {
+  const secret = getSessionSecret();
+  if (!secret) return null;
+  return crypto.createHmac("sha256", secret).update(data).digest("base64url");
 }
 
 export function createAdminSessionToken(
@@ -38,6 +46,9 @@ export function createAdminSessionToken(
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
   const signature = sign(encoded);
+  if (!signature) {
+    throw new Error("SESSION_SECRET manquante pour signer la session.");
+  }
   return `${encoded}.${signature}`;
 }
 
@@ -47,6 +58,7 @@ export function verifyAdminSessionToken(token?: string | null): AdminSessionPayl
   if (!encoded || !signature) return null;
 
   const expected = sign(encoded);
+  if (!expected) return null;
   const sigBuf = Buffer.from(signature);
   const expBuf = Buffer.from(expected);
   if (sigBuf.length !== expBuf.length) return null;

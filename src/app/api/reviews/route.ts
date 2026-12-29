@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, readStoreAsync, writeStoreAsync } from "@/lib/store-server";
 import { ProductReview } from "@/types/store";
+import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
 const CreateReviewSchema = z.object({
   productId: z.string().min(1),
@@ -11,6 +12,11 @@ const CreateReviewSchema = z.object({
   title: z.string().min(3, "Titre requis").max(120),
   comment: z.string().min(10, "Commentaire trop court (10 caractères min.)").max(1200),
 });
+
+function toPublicReview(review: ProductReview) {
+  const { authorEmail: _authorEmail, ...publicReview } = review;
+  return publicReview;
+}
 
 export async function GET(req: NextRequest) {
   const productId = req.nextUrl.searchParams.get("productId")?.trim();
@@ -28,7 +34,7 @@ export async function GET(req: NextRequest) {
       : 0;
 
   return NextResponse.json({
-    reviews: published,
+    reviews: published.map(toPublicReview),
     count,
     average,
   });
@@ -36,6 +42,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIpFromHeaders(req.headers);
+    if (!checkRateLimit(`review-create:${ip}`, { max: 6, windowMs: 10 * 60 * 1000 }).allowed) {
+      return NextResponse.json(
+        { error: "Trop d'avis envoyés. Veuillez réessayer dans quelques minutes." },
+        { status: 429 }
+      );
+    }
     const body = await req.json();
     const parsed = CreateReviewSchema.safeParse(body);
     if (!parsed.success) {

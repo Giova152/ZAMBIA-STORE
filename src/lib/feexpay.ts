@@ -380,7 +380,13 @@ export async function checkFeexPayStatus(reference: string): Promise<FeexPayStat
       reference,
       status,
       reason: typeof data.reason === "string" ? data.reason : undefined,
-      amount: typeof data.amount === "number" ? data.amount : undefined,
+      amount:
+        typeof data.amount === "number"
+          ? data.amount
+          : typeof data.amount === "string" && data.amount.trim() !== "" &&
+            Number.isFinite(Number(data.amount))
+          ? Number(data.amount)
+          : undefined,
     };
   } catch (err) {
     console.error("[FeexPay] Erreur vérification statut:", err);

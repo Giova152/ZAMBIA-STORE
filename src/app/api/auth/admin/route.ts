@@ -54,10 +54,27 @@ export async function POST(req: NextRequest) {
     const email = parsed.data.email.trim().toLowerCase();
     const password = parsed.data.password;
 
-    const adminEmail = (process.env.ADMIN_EMAIL || "admin@zambia-store.com").toLowerCase();
-    const adminPassword = process.env.ADMIN_PASSWORD || "ZambiaAdmin2026!";
-    const editorEmail = (process.env.EDITOR_EMAIL || "contenu@zambia-store.com").toLowerCase();
-    const editorPassword = process.env.EDITOR_PASSWORD || "ZambiaEditor2026!";
+    const isProduction = process.env.NODE_ENV === "production";
+    const adminEmail = (
+      process.env.ADMIN_EMAIL?.trim() ||
+      (isProduction ? "" : "admin@zambia-store.com")
+    ).toLowerCase();
+    const adminPassword =
+      process.env.ADMIN_PASSWORD?.trim() ||
+      (isProduction ? "" : "ZambiaAdmin2026!");
+    const editorEmail = (
+      process.env.EDITOR_EMAIL?.trim() ||
+      (isProduction ? "" : "contenu@zambia-store.com")
+    ).toLowerCase();
+    const editorPassword =
+      process.env.EDITOR_PASSWORD?.trim() ||
+      (isProduction ? "" : "ZambiaEditor2026!");
+
+    if (isProduction && (!adminEmail || !adminPassword)) {
+      console.error(
+        "[Auth] ADMIN_EMAIL / ADMIN_PASSWORD non configurés en production."
+      );
+    }
 
     let matchedUser: {
       id: string;
@@ -66,14 +83,14 @@ export async function POST(req: NextRequest) {
       role: StaffRole;
     } | null = null;
 
-    if (email === adminEmail && password === adminPassword) {
+    if (adminEmail && adminPassword && email === adminEmail && password === adminPassword) {
       matchedUser = {
         id: "usr-admin-1",
         fullName: "Administrateur ZAMBIA STORE",
         email: adminEmail,
         role: "admin",
       };
-    } else if (email === editorEmail && password === editorPassword) {
+    } else if (editorEmail && editorPassword && email === editorEmail && password === editorPassword) {
       matchedUser = {
         id: "usr-editor-1",
         fullName: "Gestionnaire de contenu",
@@ -110,7 +127,18 @@ export async function POST(req: NextRequest) {
     }
 
     attempts.delete(ip);
-    const token = createAdminSessionToken(matchedUser);
+    let token: string;
+    try {
+      token = createAdminSessionToken(matchedUser);
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "SESSION_SECRET est manquante côté serveur. Contactez l'administrateur technique.",
+        },
+        { status: 503 }
+      );
+    }
     const res = NextResponse.json({ authenticated: true, user: matchedUser });
     res.cookies.set(ADMIN_COOKIE_NAME, token, {
       httpOnly: true,

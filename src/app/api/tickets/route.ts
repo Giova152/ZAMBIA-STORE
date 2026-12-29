@@ -8,6 +8,7 @@ import {
   writeStoreAsync,
 } from "@/lib/store-server";
 import { sendSupportTicketEmail } from "@/lib/email";
+import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 import { SupportTicket } from "@/types/store";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -45,32 +46,37 @@ export async function GET(req: NextRequest) {
   const email = searchParams.get("email")?.trim().toLowerCase();
   const ticketNumber = searchParams.get("ticketNumber")?.trim().toUpperCase();
 
+  if (!ticketNumber || !email) {
+    return NextResponse.json(
+      {
+        error:
+          "Le numéro de ticket et l'adresse e-mail de la demande sont requis.",
+      },
+      { status: 400 }
+    );
+  }
+
   const store = await readStoreAsync();
-  if (ticketNumber) {
-    const ticket = store.tickets.find(
-      (t) => t.ticketNumber.toUpperCase() === ticketNumber
-    );
-    if (!ticket) {
-      return NextResponse.json({ error: "Ticket introuvable." }, { status: 404 });
-    }
-    return NextResponse.json({ ticket });
-  }
-
-  if (email) {
-    const tickets = store.tickets.filter(
-      (t) => t.requesterEmail.toLowerCase() === email
-    );
-    return NextResponse.json({ tickets });
-  }
-
-  return NextResponse.json(
-    { error: "Veuillez indiquer un e-mail ou un numéro de ticket." },
-    { status: 400 }
+  const ticket = store.tickets.find(
+    (t) =>
+      t.ticketNumber.toUpperCase() === ticketNumber &&
+      t.requesterEmail.toLowerCase() === email
   );
+  if (!ticket) {
+    return NextResponse.json({ error: "Ticket introuvable." }, { status: 404 });
+  }
+  return NextResponse.json({ ticket });
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIpFromHeaders(req.headers);
+    if (!checkRateLimit(`ticket-create:${ip}`, { max: 8, windowMs: 10 * 60 * 1000 }).allowed) {
+      return NextResponse.json(
+        { error: "Trop de demandes SAV envoyées. Veuillez réessayer dans quelques minutes." },
+        { status: 429 }
+      );
+    }
     const body = await req.json();
     const parsed = CreateTicketSchema.safeParse(body);
     if (!parsed.success) {
