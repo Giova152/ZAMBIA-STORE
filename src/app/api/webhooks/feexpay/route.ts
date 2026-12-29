@@ -7,7 +7,7 @@ import {
   writeStoreAsync,
 } from "@/lib/store-server";
 import { checkFeexPayStatus, getFeexPayConfig } from "@/lib/feexpay";
-import { sendOrderStatusUpdateEmail } from "@/lib/email";
+import { sendOrderStatusChangeEmails } from "@/lib/email";
 
 type WebhookSignatureStatus = "valid" | "missing" | "invalid";
 
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       });
       await writeStoreAsync(store);
       await syncOrderToSupabase(order);
-      await sendOrderStatusUpdateEmail(order).catch((err) =>
+      await sendOrderStatusChangeEmails(order, [store.settings.supportEmail]).catch((err) =>
         console.error("[FeexPay Webhook] Erreur envoi e-mail:", err)
       );
     }

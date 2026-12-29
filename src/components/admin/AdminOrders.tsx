@@ -84,7 +84,7 @@ export function AdminOrders() {
     const label = STATUS_OPTIONS.find((s) => s.id === newStatus)?.label || newStatus;
     const ok = await confirmAction({
       title: `Modifier la commande ${order.reference}`,
-      description: `Passer le statut vers « ${label} » ? Le client sera notifié si l'e-mail est configuré.`,
+      description: `Passer le statut vers « ${label} » ? Un e-mail sera envoyé au client et une copie à l'administrateur.`,
       confirmLabel: "Confirmer",
     });
     if (!ok) return;
@@ -99,8 +99,21 @@ export function AdminOrders() {
         }),
       });
       if (res.ok) {
+        const json = await res.json().catch(() => ({}));
         await fetchOrders();
-        toast.success(`Statut de la commande ${order.reference} mis à jour.`);
+        if (json.emailSent) {
+          toast.success(
+            `Statut de ${order.reference} mis à jour. E-mail envoyé au client${
+              json.adminEmailSent ? " et copie admin envoyée." : " (copie admin non confirmée)."
+            }`
+          );
+        } else {
+          toast.success(
+            `Statut de ${order.reference} mis à jour. E-mail client non envoyé${
+              json.emailError ? ` : ${json.emailError}` : " (service e-mail à vérifier)."
+            }`
+          );
+        }
       } else {
         const json = await res.json().catch(() => ({}));
         toast.error(json.error || "Échec de la mise à jour.");

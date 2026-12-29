@@ -7,7 +7,7 @@ import {
   syncOrderToSupabase,
   writeStoreAsync,
 } from "@/lib/store-server";
-import { sendOrderStatusUpdateEmail } from "@/lib/email";
+import { sendOrderStatusChangeEmails } from "@/lib/email";
 
 /**
  * Webhook Stripe — reçoit les événements de paiement.
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       });
       await writeStoreAsync(store);
       await syncOrderToSupabase(order);
-      await sendOrderStatusUpdateEmail(order).catch((err) =>
+      await sendOrderStatusChangeEmails(order, [store.settings.supportEmail]).catch((err) =>
         console.error("[Stripe Webhook] Erreur envoi e-mail:", err)
       );
     }

@@ -417,11 +417,33 @@ export async function POST(req: NextRequest) {
     });
     await writeStoreAsync(store);
     await syncOrderToSupabase(newOrder);
-    await sendOrderConfirmationEmails(newOrder, store.settings.supportEmail).catch((err) =>
-      console.error("[Email] Erreur confirmation commande:", err)
-    );
+    const emailReport = await sendOrderConfirmationEmails(newOrder, [
+      store.settings.supportEmail,
+    ]).catch((err) => {
+      console.error("[Email] Erreur confirmation commande:", err);
+      return null;
+    });
+    if (emailReport && (!emailReport.customer.ok || !emailReport.admin.ok)) {
+      console.error(
+        "[Email] Notifications incomplètes pour",
+        newOrder.reference,
+        {
+          customer: emailReport.customer.error || "ok",
+          admin: emailReport.admin.errors,
+        }
+      );
+    }
 
-    return NextResponse.json({ order: newOrder }, { status: 201 });
+    return NextResponse.json(
+      {
+        order: newOrder,
+        notifications: {
+          customerEmailSent: Boolean(emailReport?.customer.ok),
+          adminEmailSent: Boolean(emailReport?.admin.ok),
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("[POST /api/orders]", err);
     return NextResponse.json({ error: "Erreur serveur lors de la commande." }, { status: 500 });

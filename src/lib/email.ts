@@ -1,4 +1,4 @@
-import { Order, SupportTicket } from "@/types/store";
+import type { Order, SupportTicket } from "@/types/store";
 import { formatPrice, getOrderStatusLabel } from "@/lib/format";
 
 interface SendEmailParams {
@@ -135,22 +135,66 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
   `;
 }
 
-export async function sendOrderConfirmationEmails(
-  order: Order,
-  adminEmail?: string
-): Promise<void> {
-  const siteUrl = getSiteUrl();
-  const trackingUrl = `${siteUrl}/suivi?token=${encodeURIComponent(order.trackingToken)}`;
-  const receiptUrl = `${siteUrl}/confirmation/${encodeURIComponent(order.trackingToken)}`;
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const itemsRows = order.items
+export interface AdminEmailReport {
+  ok: boolean;
+  recipients: string[];
+  errors: string[];
+}
+
+export interface OrderEmailReport {
+  customer: EmailSendResult;
+  admin: AdminEmailReport;
+}
+
+/**
+ * Destinataires des notifications back-office :
+ * ADMIN_EMAIL (prioritaire) + adresses explicitement fournies (ex. e-mail support réglé dans l'admin).
+ */
+export function getAdminNotificationRecipients(
+  explicit?: string | string[]
+): string[] {
+  const extras = Array.isArray(explicit) ? explicit : explicit ? [explicit] : [];
+  const candidates = [process.env.ADMIN_EMAIL || "", ...extras];
+  const unique = new Set<string>();
+  for (const candidate of candidates) {
+    const email = candidate.trim().toLowerCase();
+    if (email && SIMPLE_EMAIL_RE.test(email)) {
+      unique.add(email);
+    }
+  }
+  return Array.from(unique);
+}
+
+function getPaymentMethodLabel(method: Order["paymentMethod"]): string {
+  switch (method) {
+    case "stripe":
+      return "Carte bancaire (Stripe)";
+    case "feexpay_momo":
+      return "Mobile Money (FeexPay)";
+    case "bank_transfer_demo":
+      return "Virement bancaire";
+    case "mobile_money_demo":
+      return "Mobile Money";
+    default:
+      return "Carte bancaire";
+  }
+}
+
+function renderOrderItemsRows(order: Order): string {
+  return order.items
     .map(
       (i) =>
         `<tr>
           <td style="padding:8px 0;border-bottom:1px solid #f4f4f5;">
-            <strong>${i.quantity}× ${i.productTitle}</strong><br/>
-            <span style="font-size:12px;color:#71717a;">${i.size} · ${i.colorName} · ${i.material}${
-              i.customPrintText ? ` · Flocage : ${i.customPrintText}` : ""
+            <strong>${i.quantity}× ${escapeHtml(i.productTitle)}</strong><br/>
+            <span style="font-size:12px;color:#71717a;">${escapeHtml(i.size)} · ${escapeHtml(
+              i.colorName
+            )} · ${escapeHtml(i.material)}${
+              i.customPrintText
+                ? ` · Personnalisation : ${escapeHtml(i.customPrintText)}`
+                : ""
             }</span>
           </td>
           <td style="padding:8px 0;border-bottom:1px solid #f4f4f5;text-align:right;font-weight:700;">
@@ -159,12 +203,179 @@ export async function sendOrderConfirmationEmails(
         </tr>`
     )
     .join("");
+}
+
+function formatShippingAddress(order: Order): string {
+  const a = order.shippingAddress;
+  return [
+    a.fullName,
+    a.line1,
+    a.line2,
+    `${a.postalCode} ${a.city}`,
+    a.country,
+  ]
+    .filter((part) => Boolean(part && part.trim()))
+    .map((part) => escapeHtml(part as string))
+    .join("<br/>");
+}
+
+function buildCustomerTrackingMessage(status: Order["status"]): string {
+  switch (status) {
+    case "payee":
+      return "Votre paiement est bien confirmé : notre atelier prépare votre commande.";
+    case "en_preparation":
+      return "Votre commande est en cours de préparation dans notre atelier.";
+    case "expediee":
+      return "Votre commande a été expédiée et est en route vers vous.";
+    case "livree":
+      return "Votre commande est marquée comme livrée. Merci pour votre confiance !";
+    case "annulee":
+      return "Votre commande a été annulée. Si un paiement avait été effectué, notre équipe vous contactera pour le remboursement.";
+    case "remboursee":
+      return "Le remboursement de votre commande a été traité.";
+    default:
+      return `Le statut de votre commande vient d'être mis à jour.`;
+  }
+}
+
+function adminOrderSubject(order: Order, event: "new" | "status"): string {
+  const ref = order.reference;
+  const amount = formatPrice(order.totalCents, "fr");
+  if (event === "new") {
+    return order.status === "payee"
+      ? `[Nouvelle vente] ${ref} — ${amount}`
+      : `[Nouvelle commande] ${ref} — ${amount} (paiement en attente)`;
+  }
+  switch (order.status) {
+    case "payee":
+      return `[Vente confirmée] ${ref} — ${amount}`;
+    case "en_preparation":
+      return `[Commande en préparation] ${ref} — ${amount}`;
+    case "expediee":
+      return `[Commande expédiée] ${ref} — ${amount}`;
+    case "livree":
+      return `[Commande livrée] ${ref} — ${order.customerName}`;
+    case "annulee":
+      return `[Commande annulée] ${ref} — ${order.customerName}`;
+    case "remboursee":
+      return `[Commande remboursée] ${ref} — ${order.customerName}`;
+    default:
+      return `[Commande ${ref}] Statut : ${getOrderStatusLabel(order.status, "fr")}`;
+  }
+}
+
+export async function sendAdminOrderNotificationEmail(
+  order: Order,
+  event: "new" | "status",
+  explicitAdminEmails?: string | string[]
+): Promise<AdminEmailReport> {
+  const recipients = getAdminNotificationRecipients(explicitAdminEmails);
+  if (recipients.length === 0) {
+    console.error(
+      "[Email] Aucun destinataire admin configuré pour la commande",
+      order.reference
+    );
+    return {
+      ok: false,
+      recipients: [],
+      errors: ["Aucune adresse administrateur configurée (ADMIN_EMAIL)."],
+    };
+  }
+
+  const siteUrl = getSiteUrl();
+  const statusLabel = getOrderStatusLabel(order.status, "fr");
+  const itemsRows = renderOrderItemsRows(order);
+  const heading =
+    event === "new"
+      ? order.status === "payee"
+        ? "Nouvelle vente confirmée"
+        : "Nouvelle commande en attente de paiement"
+      : `Commande mise à jour : ${statusLabel}`;
+
+  const html = wrapEmailLayout(
+    `${heading} — ${order.reference}`,
+    `
+      <p><strong>${escapeHtml(heading)}</strong></p>
+      <p>Commande <strong>${escapeHtml(order.reference)}</strong> — statut actuel : <strong>${escapeHtml(
+        statusLabel
+      )}</strong></p>
+      <p style="font-size:13px;color:#3f3f46;">
+        Client : <strong>${escapeHtml(order.customerName)}</strong><br/>
+        E-mail : ${escapeHtml(order.customerEmail)}<br/>
+        Téléphone : ${escapeHtml(order.customerPhone || "—")}
+      </p>
+      <p style="font-size:13px;color:#3f3f46;">
+        Livraison :<br/>${formatShippingAddress(order)}
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+        ${itemsRows}
+      </table>
+      <p style="font-size:13px;color:#3f3f46;">
+        Sous-total : ${formatPrice(order.subtotalCents, "fr")}<br/>
+        ${
+          order.discountCents > 0
+            ? `Remise${order.promoCode ? ` (${escapeHtml(order.promoCode)})` : ""} : -${formatPrice(
+                order.discountCents,
+                "fr"
+              )}<br/>`
+            : ""
+        }
+        Livraison : ${formatPrice(order.shippingCents, "fr")}<br/>
+        <strong style="font-size:15px;">Total TTC : ${formatPrice(order.totalCents, "fr")}</strong>
+      </p>
+      <p style="font-size:13px;color:#3f3f46;">
+        Paiement : ${escapeHtml(getPaymentMethodLabel(order.paymentMethod))}${
+          order.paymentRef ? ` — réf. ${escapeHtml(order.paymentRef)}` : ""
+        }
+      </p>
+      <p style="margin-top:18px;">
+        <a href="${siteUrl}/zsadmin?tab=orders" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Ouvrir le back-office</a>
+      </p>
+    `
+  );
+
+  const subject = adminOrderSubject(order, event);
+  const results = await Promise.all(
+    recipients.map(async (to) => {
+      const result = await sendTransactionalEmail({ to, subject, html });
+      return { to, result };
+    })
+  );
+  const errors = results
+    .filter((r) => !r.result.ok)
+    .map((r) => `${r.to}: ${r.result.error || "échec d'envoi"}`);
+  if (errors.length > 0) {
+    console.error("[Email] Notification admin non délivrée :", errors.join(" | "));
+  }
+  return {
+    ok: results.some((r) => r.result.ok),
+    recipients,
+    errors,
+  };
+}
+
+export async function sendOrderConfirmationEmails(
+  order: Order,
+  adminEmails?: string | string[]
+): Promise<OrderEmailReport> {
+  const siteUrl = getSiteUrl();
+  const trackingUrl = `${siteUrl}/suivi?token=${encodeURIComponent(order.trackingToken)}`;
+  const receiptUrl = `${siteUrl}/confirmation/${encodeURIComponent(order.trackingToken)}`;
+  const itemsRows = renderOrderItemsRows(order);
+  const pendingTransfer = order.status === "en_attente_paiement";
 
   const html = wrapEmailLayout(
     `Confirmation de commande ${order.reference}`,
     `
-      <p>Bonjour <strong>${order.customerName}</strong>,</p>
-      <p>Merci pour votre commande chez <strong>ZAMBIA STORE</strong> ! Votre commande <strong>${order.reference}</strong> est bien enregistrée.</p>
+      <p>Bonjour <strong>${escapeHtml(order.customerName)}</strong>,</p>
+      <p>Merci pour votre commande chez <strong>ZAMBIA STORE</strong> ! Votre commande <strong>${escapeHtml(
+        order.reference
+      )}</strong> est bien enregistrée.</p>
+      ${
+        pendingTransfer
+          ? `<p style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;font-size:13px;">Votre commande est en attente de réception du virement bancaire. Elle passera en préparation dès confirmation.</p>`
+          : ""
+      }
       <table style="width:100%;border-collapse:collapse;margin:16px 0;">
         ${itemsRows}
       </table>
@@ -182,47 +393,66 @@ export async function sendOrderConfirmationEmails(
     `
   );
 
-  await sendTransactionalEmail({
+  const customer = await sendTransactionalEmail({
     to: order.customerEmail,
     subject: `ZAMBIA STORE — Confirmation de votre commande ${order.reference}`,
     html,
   });
-
-  const notifyAdmin = adminEmail || process.env.ADMIN_EMAIL;
-  if (notifyAdmin) {
-    await sendTransactionalEmail({
-      to: notifyAdmin,
-      subject: `[Nouvelle commande] ${order.reference} — ${formatPrice(order.totalCents, "fr")}`,
-      html: wrapEmailLayout(
-        `Nouvelle commande ${order.reference}`,
-        `<p>Client : <strong>${order.customerName}</strong> (${order.customerEmail})</p>
-         <p>Montant : <strong>${formatPrice(order.totalCents, "fr")}</strong> (${order.items.length} ligne(s))</p>
-         <p>Statut : ${getOrderStatusLabel(order.status, "fr")}</p>`
-      ),
-    });
+  if (!customer.ok) {
+    console.error(
+      "[Email] Confirmation client non envoyée :",
+      order.reference,
+      customer.error
+    );
   }
+  const admin = await sendAdminOrderNotificationEmail(order, "new", adminEmails);
+  return { customer, admin };
 }
 
-export async function sendOrderStatusUpdateEmail(order: Order): Promise<void> {
+export async function sendOrderStatusUpdateEmail(
+  order: Order
+): Promise<EmailSendResult> {
   const siteUrl = getSiteUrl();
   const trackingUrl = `${siteUrl}/suivi?token=${encodeURIComponent(order.trackingToken)}`;
   const statusLabel = getOrderStatusLabel(order.status, "fr");
 
-  await sendTransactionalEmail({
+  const result = await sendTransactionalEmail({
     to: order.customerEmail,
     subject: `ZAMBIA STORE — Mise à jour commande ${order.reference} : ${statusLabel}`,
     html: wrapEmailLayout(
       `Suivi de commande ${order.reference}`,
       `
-        <p>Bonjour <strong>${order.customerName}</strong>,</p>
-        <p>Le statut de votre commande <strong>${order.reference}</strong> vient d'être mis à jour :</p>
-        <p style="display:inline-block;background:#f4f4f5;padding:8px 14px;border-radius:8px;font-weight:700;">${statusLabel}</p>
+        <p>Bonjour <strong>${escapeHtml(order.customerName)}</strong>,</p>
+        <p>Le statut de votre commande <strong>${escapeHtml(
+          order.reference
+        )}</strong> vient d'être mis à jour :</p>
+        <p style="display:inline-block;background:#f4f4f5;padding:8px 14px;border-radius:8px;font-weight:700;">${escapeHtml(
+          statusLabel
+        )}</p>
+        <p>${escapeHtml(buildCustomerTrackingMessage(order.status))}</p>
         <p style="margin-top:18px;">
           <a href="${trackingUrl}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Consulter le suivi</a>
         </p>
       `
     ),
   });
+  if (!result.ok) {
+    console.error(
+      "[Email] Mise à jour client non envoyée :",
+      order.reference,
+      result.error
+    );
+  }
+  return result;
+}
+
+export async function sendOrderStatusChangeEmails(
+  order: Order,
+  adminEmails?: string | string[]
+): Promise<OrderEmailReport> {
+  const customer = await sendOrderStatusUpdateEmail(order);
+  const admin = await sendAdminOrderNotificationEmail(order, "status", adminEmails);
+  return { customer, admin };
 }
 
 function escapeHtml(input: string): string {

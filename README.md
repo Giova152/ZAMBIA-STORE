@@ -50,7 +50,7 @@ Plateforme e-commerce web & mobile responsive (**Next.js 15 + React 19 + TypeScr
 - **Tableau de bord** : CA, commandes récentes, alertes stock faible (réapprovisionnement `+15` en 1 clic) et **Synthèse Étude de consommation** (répartition des motivations d'achat et commentaires clients)
 - **Produits & Stocks** : CRUD complet, upload photos Face/Dos vers **Supabase Storage**, édition prix/stock par variante `SKU`
 - **Couleurs** : nomenclature commerciale + HEX + workflow `Brouillon → Validé → Publié → Archivé`
-- **Commandes** : mise à jour des statuts avec confirmation, notification e-mail client et bouton **Voir le reçu** direct
+- **Commandes** : mise à jour des statuts avec confirmation, notification e-mail client + copie admin (vente confirmée, expédition, livraison, annulation, remboursement), retour explicite sur l'envoi de l'e-mail et bouton **Voir le reçu** direct
 - **SAV & Avis clients** : suivi/réponse tickets SAV + modération des avis (Publier / Masquer / Supprimer / Réponse officielle)
 - **Blog & Publication sociale** : création, édition, publication/dépublication d'articles + file de publication sociale avec copie rapide (texte + lien)
 - **Paramètres Boutique** : tarifs et seuil de livraison, frais flocage/écusson, CRUD complet des **codes promo** et relance panier, textes vitrine, ambiance musicale, liens réseaux sociaux pied de page, IBAN/BIC
@@ -83,7 +83,7 @@ Consultez [.env.example](.env.example) pour la liste complète :
 | **Supabase** | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_DATA_MODE=supabase` | Base PostgreSQL, Auth clients, Favoris & Storage photos |
 | **Stripe** | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements par carte bancaire |
 | **FeexPay (MoMo)** | `FEEXPAY_API_KEY`, `FEEXPAY_SHOP_ID`, `FEEXPAY_MODE`, `FEEXPAY_WEBHOOK_SECRET`, `FEEXPAY_EUR_TO_XOF` | Paiements Mobile Money Afrique de l'Ouest & Centrale (XOF) |
-| **E-mails (Resend)** | `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations commande, alertes admin, suivi, SAV & relances panier |
+| **E-mails (Resend)** | `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations client, alertes admin (`ADMIN_EMAIL` + e-mail support) sur nouvelle vente / livraison / annulation, suivi, SAV & relances panier |
 
 ---
 

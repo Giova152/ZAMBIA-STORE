@@ -7,7 +7,7 @@ import {
   syncTicketToSupabase,
   writeStoreAsync,
 } from "@/lib/store-server";
-import { sendOrderStatusUpdateEmail, sendSupportTicketEmail } from "@/lib/email";
+import { sendOrderStatusChangeEmails, sendSupportTicketEmail } from "@/lib/email";
 import { hashStaffPassword } from "@/lib/staff-auth";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
@@ -630,12 +630,27 @@ export async function POST(req: NextRequest) {
         });
         await writeStoreAsync(store);
         await syncOrderToSupabase(order);
+        let emailSent = false;
+        let adminEmailSent = false;
+        let emailError: string | undefined;
         if (prev !== order.status) {
-          await sendOrderStatusUpdateEmail(order).catch((err) =>
-            console.error("[Email] Erreur mise à jour commande:", err)
-          );
+          const report = await sendOrderStatusChangeEmails(order, [
+            store.settings.supportEmail,
+          ]).catch((err) => {
+            console.error("[Email] Erreur mise à jour commande:", err);
+            emailError = "Erreur interne lors de l'envoi de l'e-mail.";
+            return null;
+          });
+          emailSent = Boolean(report?.customer.ok);
+          adminEmailSent = Boolean(report?.admin.ok);
+          emailError = report?.customer.error || emailError;
         }
-        return NextResponse.json({ order });
+        return NextResponse.json({
+          order,
+          emailSent,
+          adminEmailSent,
+          emailError,
+        });
       }
 
       case "update_ticket_status":
