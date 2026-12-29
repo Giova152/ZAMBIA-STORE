@@ -10,7 +10,6 @@ import {
   Mail,
   Plus,
   Save,
-  Send,
   Settings,
   Tag,
   Trash2,
@@ -819,7 +818,7 @@ export function AdminSettings() {
                   {testingEmail ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Send className="h-3.5 w-3.5" />
+                    <Mail className="h-3.5 w-3.5" />
                   )}
                   {testingEmail ? "Envoi du test…" : "Envoyer un e-mail de test"}
                 </button>
