@@ -16,7 +16,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: "ZAMBIA STORE",
   announcementFr: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
   announcementEn: "Free Shipping from €80 • Custom Atelier Print • 30-Day Money-Back Guarantee",
-  heroBadgeFr: "Vestiaire Atelier 2026",
+  heroBadgeFr: "Vestiaire Atelier {year}",
   heroTitleFr: "Le vestiaire pensé pour durer.",
   heroSubtitleFr:
     "Tee-shirts classiques 210g, oversize lourd 260g et polos piqués. Choisissez votre coupe, votre coloris validé et ajoutez votre flocage personnalisé en direct.",

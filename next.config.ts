@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 import { buildContentSecurityPolicy } from "./src/lib/csp";
 
 const nextConfig: NextConfig = {
+  env: {
+    // Année de build : sert d'état initial d'hydratation pour les affichages
+    // d'année dynamiques (mis à jour côté navigateur au passage à la nouvelle année).
+    NEXT_PUBLIC_BUILD_YEAR: String(new Date().getFullYear()),
+  },
   images: {
     // Optimisation automatique des images activée (WebP, compression, resize)
     // Toutes les images sont stockées localement dans /public/images

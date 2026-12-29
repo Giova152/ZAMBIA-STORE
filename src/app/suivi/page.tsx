@@ -6,12 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Clock, Package, Search } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, formatPrice, getOrderStatusLabel } from "@/lib/format";
+import { useCurrentYear } from "@/lib/year";
 import { Order } from "@/types/store";
 
 function TrackingContent() {
   const searchParams = useSearchParams();
   const tokenParam = searchParams.get("token") || "";
   const { locale } = useStore();
+  const year = useCurrentYear();
 
   const [reference, setReference] = useState("");
   const [email, setEmail] = useState("");
@@ -83,7 +85,7 @@ function TrackingContent() {
             type="text"
             value={reference}
             onChange={(e) => setReference(e.target.value)}
-            placeholder="ZMB-2026-1042"
+            placeholder={`ZMB-${year}-1042`}
             className="input-field mt-1"
           />
         </div>

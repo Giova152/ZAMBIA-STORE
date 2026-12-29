@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
+import { formatDynamicYear, useCurrentYear } from "@/lib/year";
 import { ProductCategory } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
 
@@ -26,6 +27,7 @@ export default function HomePage() {
     setPreferredCategory,
   } = useStore();
   const t = getDict(locale);
+  const year = useCurrentYear();
   const [rotationOffset, setRotationOffset] = useState(0);
 
   // Print on Demand (Section 5.7): propose de nouveaux designs validés à chaque chargement de page
@@ -101,7 +103,7 @@ export default function HomePage() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-zambia.jpg"
-            alt="ZAMBIA STORE Collection 2026"
+            alt={`ZAMBIA STORE Collection ${year}`}
             loading="eager"
             width="1200"
             height="800"
@@ -113,15 +115,24 @@ export default function HomePage() {
         <div className="relative mx-auto flex min-h-[430px] max-w-7xl items-end px-4 pb-14 pt-12 sm:min-h-0 sm:items-center sm:px-6 sm:py-24 lg:py-28">
           <div className="w-full max-w-xl">
             <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white backdrop-blur-md sm:text-[11px]">
-              {locale === "fr" ? settings.heroBadgeFr : t.hero.badge}
+              {formatDynamicYear(
+                locale === "fr" ? settings.heroBadgeFr : t.hero.badge,
+                year
+              )}
             </div>
 
             <h1 className="mt-4 font-display text-3xl font-bold uppercase leading-[1.05] tracking-tight sm:mt-5 sm:text-5xl lg:text-6xl">
-              {locale === "fr" ? settings.heroTitleFr : t.hero.title}
+              {formatDynamicYear(
+                locale === "fr" ? settings.heroTitleFr : t.hero.title,
+                year
+              )}
             </h1>
 
             <p className="mt-3 text-sm leading-relaxed text-zinc-200 sm:mt-4 sm:text-base">
-              {locale === "fr" ? settings.heroSubtitleFr : t.hero.subtitle}
+              {formatDynamicYear(
+                locale === "fr" ? settings.heroSubtitleFr : t.hero.subtitle,
+                year
+              )}
             </p>
 
             <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-3">

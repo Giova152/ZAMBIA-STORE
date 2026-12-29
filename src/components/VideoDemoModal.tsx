@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, Film, Loader2, Pause, Play } from "lucide-react";
+import { useCurrentYear } from "@/lib/year";
 import { Locale } from "@/types/store";
 
 interface VideoDemoPreviewProps {
@@ -30,6 +31,7 @@ export function VideoDemoPreview({
   customText,
   locale,
 }: VideoDemoPreviewProps) {
+  const year = useCurrentYear();
   const [playing, setPlaying] = useState(true);
   const [scene, setScene] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -61,8 +63,8 @@ export function VideoDemoPreview({
       img: frontImageUrl,
       zoomClass: "scale-110 translate-y-2",
       badge: "04 / ZAMBIA STORE",
-      captionFr: "Édition 2026 • Disponible du XS au XXXL",
-      captionEn: "2026 Edition • Available XS to XXXL",
+      captionFr: `Édition ${year} • Disponible du XS au XXXL`,
+      captionEn: `${year} Edition • Available XS to XXXL`,
     },
   ];
 
@@ -139,7 +141,7 @@ export function VideoDemoPreview({
         ctx.fillRect(24, 24, 240, 40);
         ctx.fillStyle = "#FFFFFF";
         ctx.font = "bold 18px sans-serif";
-        ctx.fillText("ZAMBIA STORE • 2026", 42, 50);
+        ctx.fillText(`ZAMBIA STORE • ${year}`, 42, 50);
 
         // Bottom branded bar
         ctx.fillStyle = "rgba(10, 10, 11, 0.82)";

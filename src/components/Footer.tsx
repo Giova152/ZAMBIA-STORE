@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
+import { useCurrentYear } from "@/lib/year";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   MastercardBadge,
@@ -20,6 +21,7 @@ import {
 
 export function Footer() {
   const { locale, settings } = useStore();
+  const year = useCurrentYear();
   const t = getDict(locale);
 
   const socials = [
@@ -128,7 +130,7 @@ export function Footer() {
 
       <div className="border-t border-white/10 px-4 py-4">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 text-[11px] text-zinc-500 sm:flex-row sm:px-6">
-          <span>© {new Date().getFullYear()} ZAMBIA STORE. Tous droits réservés.</span>
+          <span>© {year} ZAMBIA STORE. Tous droits réservés.</span>
           <span>
             {locale === "fr"
               ? "Paiement sécurisé • Aucune donnée bancaire stockée"

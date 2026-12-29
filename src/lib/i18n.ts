@@ -27,7 +27,7 @@ export const DICTIONARY = {
       announcementShort: "Livraison offerte dès 80 € • Flocage Atelier",
     },
     hero: {
-      badge: "Vestiaire Atelier 2026",
+      badge: "Vestiaire Atelier {year}",
       title: "Le vestiaire pensé pour durer.",
       subtitle:
         "Tee-shirts classiques 210g, oversize lourd 260g et polos piqués. Choisissez votre coupe, votre coloris validé et ajoutez votre flocage personnalisé en direct.",
@@ -138,7 +138,7 @@ export const DICTIONARY = {
       announcementShort: "Free Shipping €80+ • Custom Print",
     },
     hero: {
-      badge: "2026 Atelier Drop",
+      badge: "{year} Atelier Drop",
       title: "The wardrobe built to last.",
       subtitle:
         "210g classic tees, 260g heavyweight oversize, and piqué polos. Pick your fit, validated shade, and live custom print.",
@@ -248,7 +248,7 @@ export const DICTIONARY = {
       announcementShort: "Envío gratis 80 €+ • Estampado Atelier",
     },
     hero: {
-      badge: "Colección Atelier 2026",
+      badge: "Colección Atelier {year}",
       title: "El vestuario hecho para durar.",
       subtitle:
         "Camisetas clásicas de 210g, oversize de 260g y polos piqué. Elige tu corte, color validado y estampado personalizado en vivo.",
@@ -356,7 +356,7 @@ export const DICTIONARY = {
       announcementShort: "Envio grátis 80 €+ • Estampa Atelier",
     },
     hero: {
-      badge: "Coleção Atelier 2026",
+      badge: "Coleção Atelier {year}",
       title: "O guarda-roupa feito para durar.",
       subtitle:
         "T-shirts clássicas 210g, oversize pesada 260g e polos piqué. Escolha o corte, a cor validada e personalize ao vivo.",

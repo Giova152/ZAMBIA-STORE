@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatDate, getTicketStatusLabel } from "@/lib/format";
+import { useCurrentYear } from "@/lib/year";
 import { SupportTicket, TicketAttachment } from "@/types/store";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -23,6 +24,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 
 export default function SavPage() {
   const { locale, currentUser } = useStore();
+  const year = useCurrentYear();
 
   const [requesterName, setRequesterName] = useState(currentUser?.fullName || "");
   const [requesterEmail, setRequesterEmail] = useState(currentUser?.email || "");
@@ -317,7 +319,7 @@ export default function SavPage() {
                   type="text"
                   value={orderReference}
                   onChange={(e) => setOrderReference(e.target.value)}
-                  placeholder="ZMB-2026-1042"
+                  placeholder={`ZMB-${year}-1042`}
                   className="input-field mt-1"
                 />
               </div>
@@ -437,7 +439,11 @@ export default function SavPage() {
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder={locale === "fr" ? "Numéro de ticket (ex. SAV-2026-001)" : "Ticket number (e.g. SAV-2026-001)"}
+                placeholder={
+                  locale === "fr"
+                    ? `Numéro de ticket (ex. SAV-${year}-001)`
+                    : `Ticket number (e.g. SAV-${year}-001)`
+                }
                 className="input-field text-xs"
               />
               <div className="flex gap-2">

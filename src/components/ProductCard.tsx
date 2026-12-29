@@ -7,6 +7,7 @@ import { Product } from "@/types/store";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice } from "@/lib/format";
 import { getProductMedia } from "@/lib/product-images";
+import { useCurrentYear } from "@/lib/year";
 
 interface ProductCardProps {
   product: Product;
@@ -14,6 +15,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const { locale, variants, colors, favorites, toggleFavorite } = useStore();
+  const year = useCurrentYear();
   const productVariants = useMemo(
     () => variants.filter((v) => v.productId === product.id),
     [variants, product.id]
@@ -61,7 +63,13 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {product.isNew && (
             <span className="rounded-md bg-zinc-950 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-              {locale === "fr" ? "Édition 2026" : "2026 Edition"}
+              {locale === "fr"
+                ? `Édition ${year}`
+                : locale === "es"
+                  ? `Edición ${year}`
+                  : locale === "pt"
+                    ? `Edição ${year}`
+                    : `${year} Edition`}
             </span>
           )}
           <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold text-zinc-900 shadow-xs">
