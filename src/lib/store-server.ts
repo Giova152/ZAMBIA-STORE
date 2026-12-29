@@ -11,6 +11,11 @@ import { AuditLog, Order, RuntimeStoreData, SupportTicket } from "@/types/store"
 const DATA_DIR = path.join(process.cwd(), "data");
 const STORE_PATH = path.join(DATA_DIR, "runtime-store.json");
 
+// Cache mémoire court (15s) pour accélérer les lectures publiques sans re-interroger Supabase à chaque requête
+let cachedStorePayload: RuntimeStoreData | null = null;
+let cachedStoreAt = 0;
+const STORE_CACHE_TTL_MS = 15_000;
+
 function ensureLocalStoreFile(): RuntimeStoreData {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -81,6 +86,10 @@ export async function readStoreAsync(): Promise<RuntimeStoreData> {
     return ensureLocalStoreFile();
   }
 
+  if (cachedStorePayload && Date.now() - cachedStoreAt < STORE_CACHE_TTL_MS) {
+    return structuredClone(cachedStorePayload);
+  }
+
   try {
     const { data, error } = await sb
       .from("store_state")
@@ -110,6 +119,8 @@ export async function readStoreAsync(): Promise<RuntimeStoreData> {
           })
           .then(() => undefined, () => undefined);
       }
+      cachedStorePayload = structuredClone(cleaned);
+      cachedStoreAt = Date.now();
       return cleaned;
     }
 
@@ -131,6 +142,8 @@ export async function readStoreAsync(): Promise<RuntimeStoreData> {
  * Écriture asynchrone unifiée dans Supabase `public.store_state` (et miroir local en dev).
  */
 export async function writeStoreAsync(data: RuntimeStoreData): Promise<void> {
+  cachedStorePayload = structuredClone(data);
+  cachedStoreAt = Date.now();
   const sb = getSupabaseAdminClient();
   if (sb) {
     try {

@@ -16,13 +16,20 @@ export async function GET() {
   );
   const publishedPosts = store.posts.filter((p) => p.published);
 
-  return NextResponse.json({
-    runtime: getRuntimeModeInfo(),
-    settings: store.settings,
-    colors: publishedColors,
-    products: publishedProducts,
-    variants: publicVariants,
-    posts: publishedPosts,
-    playlist: store.playlist.filter((t) => t.enabled),
-  });
+  return NextResponse.json(
+    {
+      runtime: getRuntimeModeInfo(),
+      settings: store.settings,
+      colors: publishedColors,
+      products: publishedProducts,
+      variants: publicVariants,
+      posts: publishedPosts,
+      playlist: store.playlist.filter((t) => t.enabled),
+    },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300",
+      },
+    }
+  );
 }

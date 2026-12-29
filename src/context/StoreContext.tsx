@@ -123,6 +123,7 @@ const STORAGE_KEYS = {
   favorites: "zmb_favorites_v1",
   user: "zmb_user_v1",
   prefCat: "zmb_pref_category_v1",
+  catalogCache: "zmb_catalog_cache_v1",
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -152,29 +153,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const supabaseAuthEnabled = Boolean(getSupabaseBrowserClient());
 
-  const refreshCatalog = useCallback(async () => {
-    try {
-      setLoadingCatalog(true);
-      const res = await fetch("/api/store", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      setRuntime(data.runtime);
-      if (data.settings) setSettings(data.settings);
-      setColors(data.colors || []);
-      setProducts(data.products || []);
-      setVariants(data.variants || []);
-      setPosts(data.posts || []);
-      setPlaylist(data.playlist || []);
-    } catch (err) {
-      console.error("[StoreContext] Failed to load catalog:", err);
-    } finally {
-      setLoadingCatalog(false);
-    }
+  const applyCatalogPayload = useCallback((data: any) => {
+    if (data.runtime) setRuntime(data.runtime);
+    if (data.settings) setSettings(data.settings);
+    setColors(data.colors || []);
+    setProducts(data.products || []);
+    setVariants(data.variants || []);
+    setPosts(data.posts || []);
+    setPlaylist(data.playlist || []);
   }, []);
 
+  const fetchCatalog = useCallback(
+    async (bypassEdgeCache = true) => {
+      try {
+        const res = await fetch(
+          "/api/store",
+          bypassEdgeCache ? { cache: "no-store" } : undefined
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        applyCatalogPayload(data);
+        try {
+          sessionStorage.setItem(
+            STORAGE_KEYS.catalogCache,
+            JSON.stringify({ savedAt: Date.now(), data })
+          );
+        } catch {}
+      } catch (err) {
+        console.error("[StoreContext] Failed to load catalog:", err);
+      } finally {
+        setLoadingCatalog(false);
+      }
+    },
+    [applyCatalogPayload]
+  );
+
+  const refreshCatalog = useCallback(async () => {
+    await fetchCatalog(true);
+  }, [fetchCatalog]);
+
   useEffect(() => {
-    refreshCatalog();
-  }, [refreshCatalog]);
+    // Affichage instantané depuis le cache de session s'il est disponible, puis rafraîchissement CDN en arrière-plan
+    let hadCache = false;
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEYS.catalogCache);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { savedAt: number; data: any };
+        if (parsed?.data?.products?.length) {
+          applyCatalogPayload(parsed.data);
+          setLoadingCatalog(false);
+          hadCache = true;
+        }
+      }
+    } catch {}
+    fetchCatalog(false).finally(() => {
+      if (!hadCache) setLoadingCatalog(false);
+    });
+  }, [applyCatalogPayload, fetchCatalog]);
 
   useEffect(() => {
     try {
