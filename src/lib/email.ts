@@ -1,3 +1,4 @@
+import nodemailer, { type Transporter } from "nodemailer";
 import type { Order, SupportTicket } from "@/types/store";
 import { formatPrice, getOrderStatusLabel } from "@/lib/format";
 
@@ -62,56 +63,100 @@ function describeResendFailure(status: number, rawBody: string): string {
   return "L'envoi de l'e-mail a échoué. Vérifiez la configuration Resend.";
 }
 
+let cachedGmailTransporter: Transporter | null = null;
+
+function getGmailTransporter(): Transporter | null {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "").trim();
+  if (!user || !pass) return null;
+
+  if (!cachedGmailTransporter) {
+    cachedGmailTransporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+  }
+  return cachedGmailTransporter;
+}
+
 /**
- * Envoi d'e-mails transactionnels via Resend REST API.
- * S'active automatiquement dès que RESEND_API_KEY est présent dans l'environnement.
+ * Envoi d'e-mails transactionnels :
+ * 1. Utilise Resend REST API si RESEND_API_KEY est présent.
+ * 2. Sinon, utilise Gmail SMTP (nodemailer) si GMAIL_USER + GMAIL_APP_PASSWORD sont présents.
  */
 export async function sendTransactionalEmail(
   params: SendEmailParams
 ): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const from =
+    process.env.EMAIL_FROM?.trim() ||
+    (gmailUser ? `ZAMBIA STORE <${gmailUser}>` : "ZAMBIA STORE <onboarding@resend.dev>");
+
+  if (apiKey) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: Array.isArray(params.to) ? params.to : [params.to],
+          subject: params.subject,
+          html: params.html,
+          reply_to: params.replyTo,
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        console.error("[Resend] Échec envoi e-mail:", res.status, errText.slice(0, 200));
+        return {
+          ok: false,
+          code: "email_provider_error",
+          error: describeResendFailure(res.status, errText),
+        };
+      }
+      return { ok: true };
+    } catch (err) {
+      console.error("[Resend] Erreur réseau:", err);
+      return {
+        ok: false,
+        code: "email_network_error",
+        error: "Impossible de joindre le service d'e-mail. Réessayez dans quelques instants.",
+      };
+    }
+  }
+
+  const transporter = getGmailTransporter();
+  if (!transporter) {
     return {
       ok: false,
       code: "email_not_configured",
-      error: "Service e-mail non configuré : la variable RESEND_API_KEY est manquante.",
+      error:
+        "Service e-mail non configuré : renseignez GMAIL_USER + GMAIL_APP_PASSWORD ou RESEND_API_KEY.",
     };
   }
 
-  const from = process.env.EMAIL_FROM?.trim() || "ZAMBIA STORE <onboarding@resend.dev>";
-
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: Array.isArray(params.to) ? params.to : [params.to],
-        subject: params.subject,
-        html: params.html,
-        reply_to: params.replyTo,
-      }),
+    await transporter.sendMail({
+      from,
+      to: Array.isArray(params.to) ? params.to.join(", ") : params.to,
+      subject: params.subject,
+      html: params.html,
+      replyTo: params.replyTo,
     });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      console.error("[Resend] Échec envoi e-mail:", res.status, errText.slice(0, 200));
-      return {
-        ok: false,
-        code: "email_provider_error",
-        error: describeResendFailure(res.status, errText),
-      };
-    }
     return { ok: true };
   } catch (err) {
-    console.error("[Resend] Erreur réseau:", err);
+    console.error("[Gmail SMTP] Échec envoi e-mail:", err);
     return {
       ok: false,
-      code: "email_network_error",
-      error: "Impossible de joindre le service d'e-mail. Réessayez dans quelques instants.",
+      code: "email_provider_error",
+      error: "L'envoi via Gmail SMTP a échoué. Vérifiez GMAIL_USER et GMAIL_APP_PASSWORD.",
     };
   }
 }
@@ -165,6 +210,88 @@ export function getAdminNotificationRecipients(
     }
   }
   return Array.from(unique);
+}
+
+export interface EmailConfigStatus {
+  configured: boolean;
+  from: string;
+  usingTestSender: boolean;
+  missing: string[];
+  adminRecipients: string[];
+  siteUrl: string;
+}
+
+/** État lisible (sans divulguer de clé) de la configuration e-mail transactionnelle. */
+export function getEmailConfigStatus(
+  explicitAdminEmails?: string | string[]
+): EmailConfigStatus {
+  const apiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const rawFrom = process.env.EMAIL_FROM?.trim() || "";
+  const from = rawFrom || "ZAMBIA STORE <onboarding@resend.dev>";
+  const usingTestSender = !rawFrom || /onboarding@resend\.dev/i.test(rawFrom);
+  const missing: string[] = [];
+  if (!apiKey) missing.push("RESEND_API_KEY");
+  if (!rawFrom) missing.push("EMAIL_FROM");
+  return {
+    configured: Boolean(apiKey && !usingTestSender),
+    from,
+    usingTestSender,
+    missing,
+    adminRecipients: getAdminNotificationRecipients(explicitAdminEmails),
+    siteUrl: getSiteUrl(),
+  };
+}
+
+/** Envoie un e-mail de test aux destinataires admin pour valider la configuration Resend. */
+export async function sendEmailConfigurationTest(
+  explicitAdminEmails?: string | string[]
+): Promise<AdminEmailReport> {
+  const config = getEmailConfigStatus(explicitAdminEmails);
+  if (config.adminRecipients.length === 0) {
+    return {
+      ok: false,
+      recipients: [],
+      errors: ["Aucune adresse administrateur configurée (ADMIN_EMAIL)."],
+    };
+  }
+  const html = wrapEmailLayout(
+    "Test de configuration e-mail",
+    `
+      <p><strong>Votre configuration e-mail ZAMBIA STORE fonctionne.</strong></p>
+      <p>Cet e-mail de test a été envoyé depuis l'application vers :</p>
+      <ul>
+        ${config.adminRecipients.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
+      </ul>
+      <p style="font-size:13px;color:#3f3f46;">
+        Expéditeur configuré : <strong>${escapeHtml(config.from)}</strong>
+      </p>
+      <p style="font-size:13px;color:#3f3f46;">
+        Les nouvelles ventes, livraisons, annulations et remboursements vous seront notifiés à ces adresses.
+      </p>
+      <p style="margin-top:18px;">
+        <a href="${escapeHtml(config.siteUrl)}/zsadmin?tab=orders" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Ouvrir le back-office</a>
+      </p>
+    `
+  );
+
+  const results = await Promise.all(
+    config.adminRecipients.map(async (to) => {
+      const result = await sendTransactionalEmail({
+        to,
+        subject: "[Test] ZAMBIA STORE — Configuration e-mail opérationnelle",
+        html,
+      });
+      return { to, result };
+    })
+  );
+  const errors = results
+    .filter((r) => !r.result.ok)
+    .map((r) => `${r.to}: ${r.result.error || "échec d'envoi"}`);
+  return {
+    ok: results.some((r) => r.result.ok),
+    recipients: config.adminRecipients,
+    errors,
+  };
 }
 
 function getPaymentMethodLabel(method: Order["paymentMethod"]): string {

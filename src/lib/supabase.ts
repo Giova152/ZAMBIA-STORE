@@ -38,6 +38,8 @@ export function getRuntimeModeInfo() {
     paymentMode: process.env.PAYMENT_MODE || "sandbox",
     videoApiConnected: Boolean(process.env.VIDEO_PROVIDER_API_KEY),
     socialApiConnected: Boolean(process.env.SOCIAL_PUBLISH_WEBHOOK_URL),
-    emailApiConnected: Boolean(process.env.RESEND_API_KEY),
+    emailApiConnected: Boolean(
+      process.env.RESEND_API_KEY || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
+    ),
   };
 }
