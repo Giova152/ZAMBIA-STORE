@@ -7,6 +7,10 @@ import {
   StoreColor,
   StoreSettings,
 } from "@/types/store";
+import {
+  AMBIENT_TRACK_AUDIO,
+  resolveAmbientAudioUrl,
+} from "@/lib/ambient-tracks";
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: "ZAMBIA STORE",
@@ -424,10 +428,20 @@ export function stripDemoSeedData(data: RuntimeStoreData): RuntimeStoreData {
         return { ...v, stock: DEFAULT_VARIANT_STOCK, status: "active" as const };
       });
 
+  const playlist = (data.playlist || []).map((track) => ({
+    ...track,
+    audioUrl: resolveAmbientAudioUrl(track) || AMBIENT_TRACK_AUDIO[track.id],
+    license:
+      track.audioUrl && !track.license.includes("ZAMBIA STORE")
+        ? track.license
+        : "Création originale ZAMBIA STORE — utilisation libre",
+  }));
+
   return {
     ...data,
     seedSanitizedAt: data.seedSanitizedAt || new Date().toISOString(),
     variants,
+    playlist,
     orders: (data.orders || []).filter(
       (o) => !DEMO_ORDER_IDS.has(o.id) && !o.id.startsWith("ord-demo-")
     ),
@@ -832,31 +846,34 @@ function buildSeedStoreData(): RuntimeStoreData {
       {
         id: "trk-1",
         title: "Lusaka Sunset (Ambient Loop)",
-        artist: "ZAMBIA STORE Studio (Licence libre)",
-        license: "CC0 / Synthèse locale autorisée",
+        artist: "ZAMBIA STORE Studio",
+        license: "Création originale ZAMBIA STORE — utilisation libre",
         bpm: 78,
         mood: "Warm Chill",
         notes: [261.63, 329.63, 392.0, 493.88, 392.0, 329.63],
+        audioUrl: "/audio/lusaka-sunset.wav",
         enabled: true,
       },
       {
         id: "trk-2",
         title: "Kafue Morning Breeze",
-        artist: "ZAMBIA STORE Studio (Licence libre)",
-        license: "CC0 / Synthèse locale autorisée",
+        artist: "ZAMBIA STORE Studio",
+        license: "Création originale ZAMBIA STORE — utilisation libre",
         bpm: 84,
         mood: "Soft Acoustic",
         notes: [293.66, 369.99, 440.0, 554.37, 440.0, 369.99],
+        audioUrl: "/audio/kafue-morning-breeze.wav",
         enabled: true,
       },
       {
         id: "trk-3",
         title: "Atelier Velvet",
-        artist: "ZAMBIA STORE Studio (Licence libre)",
-        license: "CC0 / Synthèse locale autorisée",
+        artist: "ZAMBIA STORE Studio",
+        license: "Création originale ZAMBIA STORE — utilisation libre",
         bpm: 72,
         mood: "Minimal Lounge",
         notes: [220.0, 261.63, 329.63, 392.0, 329.63, 261.63],
+        audioUrl: "/audio/atelier-velvet.wav",
         enabled: true,
       },
     ],

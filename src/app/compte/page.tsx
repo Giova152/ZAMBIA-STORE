@@ -1069,6 +1069,7 @@ export default function AccountPage() {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 {(currentUser.role === "admin" ||
+                  currentUser.role === "catalog_manager" ||
                   currentUser.role === "content_manager") && (
                   <Link
                     href="/zsadmin"

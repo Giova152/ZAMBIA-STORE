@@ -1,7 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { AdminLayout } from "@/components/admin/AdminLayout";
+import { AdminLayout, useAdminSession } from "@/components/admin/AdminLayout";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { AdminProducts } from "@/components/admin/AdminProducts";
 import { AdminColors } from "@/components/admin/AdminColors";
@@ -12,21 +11,37 @@ import { AdminContent } from "@/components/admin/AdminContent";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminAudit } from "@/components/admin/AdminAudit";
 
-export function AdminPageRouter() {
-  const searchParams = useSearchParams();
-  const activeTab = searchParams.get("tab") || "dashboard";
+function AdminTabs() {
+  const session = useAdminSession();
+  if (!session) return null;
 
+  switch (session.activeTab) {
+    case "products":
+      return <AdminProducts />;
+    case "colors":
+      return <AdminColors />;
+    case "orders":
+      return <AdminOrders />;
+    case "tickets":
+      return <AdminTickets />;
+    case "reviews":
+      return <AdminReviews />;
+    case "content":
+      return <AdminContent />;
+    case "settings":
+      return <AdminSettings />;
+    case "audit":
+      return <AdminAudit />;
+    case "dashboard":
+    default:
+      return <AdminDashboard />;
+  }
+}
+
+export function AdminPageRouter() {
   return (
     <AdminLayout>
-      {activeTab === "dashboard" && <AdminDashboard />}
-      {activeTab === "products" && <AdminProducts />}
-      {activeTab === "colors" && <AdminColors />}
-      {activeTab === "orders" && <AdminOrders />}
-      {activeTab === "tickets" && <AdminTickets />}
-      {activeTab === "reviews" && <AdminReviews />}
-      {activeTab === "content" && <AdminContent />}
-      {activeTab === "settings" && <AdminSettings />}
-      {activeTab === "audit" && <AdminAudit />}
+      <AdminTabs />
     </AdminLayout>
   );
 }

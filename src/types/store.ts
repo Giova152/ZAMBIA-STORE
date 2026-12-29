@@ -1,6 +1,8 @@
 export type Locale = "fr" | "en" | "es" | "pt";
 
-export type UserRole = "client" | "content_manager" | "admin";
+export type StaffRole = "admin" | "catalog_manager" | "content_manager";
+
+export type UserRole = "client" | StaffRole;
 
 export type ColorStatus = "draft" | "validated" | "published" | "archived";
 
@@ -248,6 +250,7 @@ export interface MusicTrack {
   bpm: number;
   mood: string;
   notes: number[];
+  audioUrl?: string;
   enabled: boolean;
 }
 
@@ -303,7 +306,7 @@ export interface StaffMember {
   id: string;
   fullName: string;
   email: string;
-  role: "admin" | "content_manager";
+  role: StaffRole;
   passwordHash: string;
   active: boolean;
   createdAt: string;

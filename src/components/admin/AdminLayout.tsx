@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -22,28 +22,51 @@ import {
 import { BrandLogo } from "@/components/BrandLogo";
 import { AdminLogin } from "./AdminLogin";
 import { AdminUIProvider } from "./AdminUIProvider";
+import {
+  canAccessAdminTab,
+  resolveAdminTab,
+  STAFF_ROLE_LABELS,
+} from "@/lib/admin-roles";
+import type { AdminTabId } from "@/lib/admin-roles";
+import type { StaffRole } from "@/types/store";
 
 interface AdminUser {
   id: string;
   email: string;
   fullName: string;
-  role: "admin" | "content_manager";
+  role: StaffRole;
 }
 
 interface AdminLayoutProps {
   children: React.ReactNode;
 }
 
-const ADMIN_NAV = [
-  { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, adminOnly: true },
-  { id: "products", label: "Produits & Stocks", icon: Package, adminOnly: true },
-  { id: "colors", label: "Couleurs", icon: Palette, adminOnly: true },
-  { id: "orders", label: "Commandes", icon: ShoppingCart, adminOnly: true },
-  { id: "tickets", label: "SAV", icon: MessageSquare, adminOnly: true },
-  { id: "reviews", label: "Avis clients", icon: Star, adminOnly: true },
-  { id: "content", label: "Blog & Social", icon: BookOpen, adminOnly: false },
-  { id: "settings", label: "Paramètres", icon: Settings, adminOnly: true },
-  { id: "audit", label: "Utilisateurs & Audit", icon: ClipboardList, adminOnly: true },
+interface AdminSessionContextValue {
+  user: AdminUser;
+  role: StaffRole;
+  activeTab: AdminTabId;
+}
+
+const AdminSessionContext = createContext<AdminSessionContextValue | null>(null);
+
+export function useAdminSession(): AdminSessionContextValue | null {
+  return useContext(AdminSessionContext);
+}
+
+const ADMIN_NAV: Array<{
+  id: AdminTabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
+  { id: "products", label: "Produits & Stocks", icon: Package },
+  { id: "colors", label: "Couleurs", icon: Palette },
+  { id: "orders", label: "Commandes", icon: ShoppingCart },
+  { id: "tickets", label: "SAV", icon: MessageSquare },
+  { id: "reviews", label: "Avis clients", icon: Star },
+  { id: "content", label: "Blog & Social", icon: BookOpen },
+  { id: "settings", label: "Paramètres", icon: Settings },
+  { id: "audit", label: "Utilisateurs & Audit", icon: ClipboardList },
 ];
 
 export function AdminLayout({ children }: AdminLayoutProps) {
@@ -72,11 +95,16 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     checkSession();
   }, []);
 
-  const isAdmin = adminUser?.role === "admin";
   const isAuthorized = Boolean(adminUser);
-  const activeTab = searchParams.get("tab") || "dashboard";
-  const visibleNav = ADMIN_NAV.filter((item) => isAdmin || !item.adminOnly);
-  const currentNavItem = visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
+  const role = adminUser?.role;
+  const activeTab: AdminTabId = role
+    ? resolveAdminTab(role, searchParams.get("tab"))
+    : "dashboard";
+  const visibleNav = role
+    ? ADMIN_NAV.filter((item) => canAccessAdminTab(role, item.id))
+    : [];
+  const currentNavItem =
+    visibleNav.find((n) => n.id === activeTab) || visibleNav[0];
 
   const handleLogout = async () => {
     try {
@@ -88,7 +116,8 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     router.push("/zsadmin");
   };
 
-  const handleTabChange = (tabId: string) => {
+  const handleTabChange = (tabId: AdminTabId) => {
+    if (role && !canAccessAdminTab(role, tabId)) return;
     router.push(`/zsadmin?tab=${tabId}`);
     setSidebarOpen(false);
   };
@@ -112,7 +141,12 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     );
   }
 
+  if (!adminUser) return null;
+
   return (
+    <AdminSessionContext.Provider
+      value={{ user: adminUser, role: adminUser.role, activeTab }}
+    >
     <AdminUIProvider>
     <div className="font-admin flex h-screen overflow-hidden bg-[#F7F7F8]">
       {/* Mobile backdrop */}
@@ -224,7 +258,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           </div>
 
           <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold capitalize text-zinc-700">
-            {adminUser?.role === "content_manager" ? "Éditeur" : "Administrateur"}
+            {STAFF_ROLE_LABELS[adminUser.role]}
           </span>
         </header>
 
@@ -234,5 +268,6 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       </div>
     </div>
     </AdminUIProvider>
+    </AdminSessionContext.Provider>
   );
 }

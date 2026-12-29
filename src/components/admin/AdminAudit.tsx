@@ -15,6 +15,12 @@ import {
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
+import {
+  STAFF_ROLE_DESCRIPTIONS,
+  STAFF_ROLE_LABELS,
+  STAFF_ROLE_SHORT_LABELS,
+} from "@/lib/admin-roles";
+import type { StaffRole } from "@/types/store";
 
 interface AuditLogRow {
   id: string;
@@ -29,7 +35,7 @@ interface StaffRow {
   id: string;
   fullName: string;
   email: string;
-  role: "admin" | "content_manager";
+  role: StaffRole;
   active: boolean;
   createdAt: string;
   isOwner?: boolean;
@@ -51,7 +57,7 @@ export function AdminAudit() {
     fullName: "",
     email: "",
     password: "",
-    role: "admin" as "admin" | "content_manager",
+    role: "catalog_manager" as StaffRole,
   });
 
   const fetchData = useCallback(async () => {
@@ -112,7 +118,7 @@ export function AdminAudit() {
       if (res.ok) {
         await fetchData();
         setShowAddForm(false);
-        setNewMember({ fullName: "", email: "", password: "", role: "admin" });
+        setNewMember({ fullName: "", email: "", password: "", role: "catalog_manager" });
         setShowPassword(false);
         toast.success(
           `Accès créé pour ${json.staffMember?.fullName || newMember.email}. Il peut se connecter immédiatement sur /zsadmin.`
@@ -211,7 +217,7 @@ export function AdminAudit() {
             Utilisateurs &amp; Audit
           </h2>
           <p className="text-sm text-zinc-500">
-            Ajoutez des collaborateurs pour gérer la boutique et consultez le journal d&apos;activité.
+            Ajoutez des collaborateurs avec un rôle limité (catalogue ou contenu) pour qu&apos;ils gèrent la boutique sans accéder à vos chiffres.
           </p>
         </div>
 
@@ -222,7 +228,7 @@ export function AdminAudit() {
             className="btn-primary min-h-0 h-10 px-4 text-xs uppercase tracking-wider"
           >
             {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            {showAddForm ? "Fermer" : "Ajouter un gestionnaire"}
+            {showAddForm ? "Fermer" : "Ajouter un collaborateur"}
           </button>
         ) : (
           <div className="relative flex-1 lg:max-w-xs">
@@ -339,18 +345,30 @@ export function AdminAudit() {
                     onChange={(e) =>
                       setNewMember({
                         ...newMember,
-                        role: e.target.value as "admin" | "content_manager",
+                        role: e.target.value as StaffRole,
                       })
                     }
                     className="input-field"
                   >
-                    <option value="admin">
-                      Administrateur (gestion complète de la boutique)
+                    <option value="catalog_manager">
+                      Gestionnaire catalogue (Produits, couleurs, stocks, avis)
                     </option>
                     <option value="content_manager">
                       Gestionnaire de contenu (Blog &amp; Réseaux sociaux)
                     </option>
+                    <option value="admin">
+                      Administrateur (accès complet, chiffres inclus)
+                    </option>
                   </select>
+                  <p
+                    className={`mt-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+                      newMember.role === "admin"
+                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    }`}
+                  >
+                    {STAFF_ROLE_DESCRIPTIONS[newMember.role]}
+                  </p>
                 </div>
               </div>
 
@@ -408,13 +426,16 @@ export function AdminAudit() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <span
+                    title={STAFF_ROLE_LABELS[member.role]}
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       member.role === "admin"
                         ? "bg-emerald-50 text-emerald-700"
-                        : "bg-copper-100 text-copper-700"
+                        : member.role === "catalog_manager"
+                          ? "bg-copper-100 text-copper-700"
+                          : "bg-zinc-100 text-zinc-700"
                     }`}
                   >
-                    {member.role === "admin" ? "Administrateur" : "Contenu & Social"}
+                    {STAFF_ROLE_SHORT_LABELS[member.role]}
                   </span>
 
                   {!member.isOwner && (

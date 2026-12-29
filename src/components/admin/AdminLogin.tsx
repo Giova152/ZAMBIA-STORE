@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import type { StaffRole } from "@/types/store";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 
 interface AdminLoginProps {
@@ -8,7 +9,7 @@ interface AdminLoginProps {
     id: string;
     email: string;
     fullName: string;
-    role: "admin" | "content_manager";
+    role: StaffRole;
   }) => void;
 }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
+import { isStaffRole } from "@/lib/admin-roles";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 
 const ALLOWED_TYPES: Record<string, string> = {
@@ -13,9 +14,9 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 Mo max
 
 export async function POST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
-  if (!session || !["admin", "content_manager"].includes(session.role)) {
+  if (!session || !isStaffRole(session.role)) {
     return NextResponse.json(
-      { error: "Accès administrateur ou gestionnaire de contenu requis." },
+      { error: "Accès back-office requis." },
       { status: 403 }
     );
   }

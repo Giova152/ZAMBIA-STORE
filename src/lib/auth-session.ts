@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { NextRequest } from "next/server";
+import { isStaffRole } from "@/lib/admin-roles";
+import type { StaffRole } from "@/types/store";
 
 export const ADMIN_COOKIE_NAME = "zmb_admin_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 heures
@@ -8,7 +10,7 @@ export interface AdminSessionPayload {
   id: string;
   email: string;
   fullName: string;
-  role: "admin" | "content_manager";
+  role: StaffRole;
   exp: number;
 }
 
@@ -55,7 +57,7 @@ export function verifyAdminSessionToken(token?: string | null): AdminSessionPayl
       Buffer.from(encoded, "base64url").toString("utf-8")
     ) as AdminSessionPayload;
     if (!payload.exp || payload.exp < Date.now()) return null;
-    if (payload.role !== "admin" && payload.role !== "content_manager") return null;
+    if (!isStaffRole(payload.role)) return null;
     return payload;
   } catch {
     return null;

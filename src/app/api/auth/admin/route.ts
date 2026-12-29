@@ -7,6 +7,8 @@ import {
 } from "@/lib/auth-session";
 import { readStoreAsync } from "@/lib/store-server";
 import { verifyStaffPassword } from "@/lib/staff-auth";
+import { isStaffRole } from "@/lib/admin-roles";
+import type { StaffRole } from "@/types/store";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest) {
       id: string;
       fullName: string;
       email: string;
-      role: "admin" | "content_manager";
+      role: StaffRole;
     } | null = null;
 
     if (email === adminEmail && password === adminPassword) {
@@ -84,7 +86,11 @@ export async function POST(req: NextRequest) {
       const member = (store.staff || []).find(
         (m) => m.email.toLowerCase() === email && m.active
       );
-      if (member && verifyStaffPassword(password, member.passwordHash)) {
+      if (
+        member &&
+        isStaffRole(member.role) &&
+        verifyStaffPassword(password, member.passwordHash)
+      ) {
         matchedUser = {
           id: member.id,
           fullName: member.fullName,

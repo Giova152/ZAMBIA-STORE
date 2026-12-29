@@ -12,7 +12,12 @@ import { hashStaffPassword } from "@/lib/staff-auth";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
 import {
+  canPerformAdminAction,
+  isStaffRole,
+} from "@/lib/admin-roles";
+import {
   BlogPost,
+  StaffRole,
   ColorStatus,
   OrderStatus,
   Product,
@@ -21,19 +26,19 @@ import {
   TicketStatus,
 } from "@/types/store";
 
-function checkRole(req: NextRequest, allowed: Array<"admin" | "content_manager">) {
+function checkRole(req: NextRequest, allowed: readonly StaffRole[]) {
   const session = getAdminSessionFromRequest(req);
-  if (!session || !allowed.includes(session.role)) {
+  if (!session || !isStaffRole(session.role) || !allowed.includes(session.role)) {
     return null;
   }
   return { role: session.role, email: session.email };
 }
 
 export async function GET(req: NextRequest) {
-  const actor = checkRole(req, ["admin", "content_manager"]);
+  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager"]);
   if (!actor) {
     return NextResponse.json(
-      { error: "Accès refusé. Connectez-vous avec un compte Administrateur ou Gestionnaire de contenu." },
+      { error: "Accès refusé. Connectez-vous avec un compte back-office autorisé." },
       { status: 403 }
     );
   }
@@ -41,6 +46,61 @@ export async function GET(req: NextRequest) {
   const store = await readStoreAsync();
   const lowStockVariants = store.variants.filter((v) => v.stock <= 3 && v.status !== "disabled");
   const revenueStatuses = new Set(["payee", "en_preparation", "expediee", "livree"]);
+
+  // Produits enrichis de leurs variantes (avec libellé/couleur) pour l'écran de gestion des stocks.
+  const colorsById = new Map(store.colors.map((c) => [c.id, c]));
+  const variantsByProduct = new Map<string, Array<Record<string, unknown>>>();
+  for (const v of store.variants) {
+    const color = colorsById.get(v.colorId);
+    const list = variantsByProduct.get(v.productId) || [];
+    list.push({
+      ...v,
+      colorName: color?.commercialName || v.colorId,
+      colorHex: color?.hexCode || "#A1A1AA",
+    });
+    variantsByProduct.set(v.productId, list);
+  }
+  const productsWithVariants = store.products.map((p) => ({
+    ...p,
+    variants: variantsByProduct.get(p.id) || [],
+  }));
+
+  // Rôle Gestionnaire de contenu : uniquement blog + file sociale + produits publics minimaux.
+  if (actor.role === "content_manager") {
+    return NextResponse.json({
+      runtime: getRuntimeModeInfo(),
+      role: actor.role,
+      products: store.products.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        status: p.status,
+      })),
+      posts: store.posts,
+      socialQueue: store.socialQueue,
+    });
+  }
+
+  const baseStats = {
+    lowStockCount: lowStockVariants.length,
+    totalProducts: store.products.length,
+    publishedColors: store.colors.filter((c) => c.status === "published").length,
+    pendingReviews: (store.reviews || []).filter((r) => r.status === "pending").length,
+  };
+
+  // Rôle Gestionnaire catalogue : produits, couleurs, stocks et avis, sans aucune donnée financière.
+  if (actor.role === "catalog_manager") {
+    return NextResponse.json({
+      runtime: getRuntimeModeInfo(),
+      role: actor.role,
+      stats: baseStats,
+      products: productsWithVariants,
+      variants: store.variants,
+      colors: store.colors,
+      reviews: store.reviews || [],
+      lowStockVariants: lowStockVariants.slice(0, 30),
+    });
+  }
 
   const primaryAdminEmail = (process.env.ADMIN_EMAIL || "admin@zambia-store.com").toLowerCase();
   const safeStaff = (store.staff || []).map((m) => ({
@@ -62,12 +122,10 @@ export async function GET(req: NextRequest) {
         .filter((o) => revenueStatuses.has(o.status))
         .reduce((sum, o) => sum + o.totalCents, 0),
       openTickets: store.tickets.filter((t) => t.status !== "cloture").length,
-      lowStockCount: lowStockVariants.length,
-      totalProducts: store.products.length,
-      publishedColors: store.colors.filter((c) => c.status === "published").length,
-      pendingReviews: (store.reviews || []).filter((r) => r.status === "pending").length,
+      ...baseStats,
     },
     ...store,
+    products: productsWithVariants,
     reviews: store.reviews || [],
     staff: [
       {
@@ -205,7 +263,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     fullName: z.string().min(2, "Nom requis").max(100),
     email: z.string().email("E-mail invalide"),
     password: z.string().min(8, "8 caractères minimum").max(128),
-    role: z.enum(["admin", "content_manager"]),
+    role: z.enum(["admin", "catalog_manager", "content_manager"]),
   }),
   z.object({
     action: z.literal("toggle_staff"),
@@ -290,7 +348,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
-  const actor = checkRole(req, ["admin", "content_manager"]);
+  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager"]);
   if (!actor) {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   }
@@ -306,13 +364,15 @@ export async function POST(req: NextRequest) {
     }
 
     const input = parsed.data;
-    // Content manager can only create blog posts & queue social items
-    if (
-      actor.role === "content_manager" &&
-      !["create_post", "update_post", "delete_post", "queue_social"].includes(input.action)
-    ) {
+    if (!canPerformAdminAction(actor.role, input.action)) {
+      const roleLabel =
+        actor.role === "content_manager"
+          ? "Gestionnaire de contenu"
+          : actor.role === "catalog_manager"
+            ? "Gestionnaire catalogue"
+            : "votre rôle";
       return NextResponse.json(
-        { error: "Votre rôle Gestionnaire de contenu ne permet pas cette action." },
+        { error: `Votre rôle ${roleLabel} ne permet pas cette action.` },
         { status: 403 }
       );
     }
