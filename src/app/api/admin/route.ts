@@ -7,7 +7,12 @@ import {
   syncTicketToSupabase,
   writeStoreAsync,
 } from "@/lib/store-server";
-import { sendOrderStatusChangeEmails, sendSupportTicketEmail } from "@/lib/email";
+import {
+  getEmailConfigStatus,
+  sendEmailConfigurationTest,
+  sendOrderStatusChangeEmails,
+  sendSupportTicketEmail,
+} from "@/lib/email";
 import { hashStaffPassword } from "@/lib/staff-auth";
 import { getRuntimeModeInfo } from "@/lib/supabase";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
@@ -125,6 +130,7 @@ export async function GET(req: NextRequest) {
       ...baseStats,
     },
     ...store,
+    emailConfig: getEmailConfigStatus(store.settings.supportEmail),
     products: productsWithVariants,
     reviews: store.reviews || [],
     staff: [
@@ -304,6 +310,9 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     platform: z.enum(["instagram", "facebook_group", "tiktok", "x"]),
     productSlug: z.string().min(2),
     caption: z.string().min(5).max(500),
+  }),
+  z.object({
+    action: z.literal("send_test_email"),
   }),
   z.object({
     action: z.literal("update_settings"),
@@ -914,6 +923,28 @@ export async function POST(req: NextRequest) {
         });
         await writeStoreAsync(store);
         return NextResponse.json({ socialItem: item });
+      }
+
+      case "send_test_email": {
+        const report = await sendEmailConfigurationTest([
+          store.settings.supportEmail,
+        ]);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "email.test_sent",
+          entityType: "settings",
+          entityId: "email-config",
+          details: report.ok
+            ? `E-mail de test envoyé à ${report.recipients.join(", ")}`
+            : `Échec e-mail de test : ${report.errors.join(" | ")}`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({
+          ok: report.ok,
+          recipients: report.recipients,
+          errors: report.errors,
+          emailConfig: getEmailConfigStatus(store.settings.supportEmail),
+        });
       }
 
       case "update_settings": {

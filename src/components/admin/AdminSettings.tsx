@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Loader2,
+  Mail,
   Plus,
   Save,
+  Send,
   Settings,
   Tag,
   Trash2,
@@ -20,6 +22,15 @@ import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { ProductCategory, StoreSettings } from "@/types/store";
 
 type SettingsTab = "livraison" | "promo" | "general" | "categories" | "paiement";
+
+type EmailConfigInfo = {
+  configured: boolean;
+  from: string;
+  usingTestSender: boolean;
+  missing: string[];
+  adminRecipients: string[];
+  siteUrl: string;
+};
 
 const CATEGORY_IMAGE_CARDS: Array<{
   id: ProductCategory;
@@ -58,6 +69,12 @@ export function AdminSettings() {
 
   const [newPromoCode, setNewPromoCode] = useState("");
   const [newPromoPct, setNewPromoPct] = useState("10");
+  const [emailConfig, setEmailConfig] = useState<EmailConfigInfo | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailTestResult, setEmailTestResult] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -67,6 +84,9 @@ export function AdminSettings() {
         const json = await res.json();
         if (json.settings) {
           setSettings({ ...DEFAULT_STORE_SETTINGS, ...json.settings });
+        }
+        if (json.emailConfig) {
+          setEmailConfig(json.emailConfig);
         }
       }
     } catch {
@@ -139,6 +159,36 @@ export function AdminSettings() {
     if (ok) {
       setNewPromoCode("");
       setNewPromoPct("10");
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setTestingEmail(true);
+    setEmailTestResult(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send_test_email" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json.emailConfig) setEmailConfig(json.emailConfig);
+      if (res.ok && json.ok) {
+        setEmailTestResult({
+          type: "ok",
+          text: `E-mail de test envoyé à ${(json.recipients || []).join(", ")}. Vérifiez les boîtes de réception et les spams.`,
+        });
+      } else {
+        const detail =
+          Array.isArray(json.errors) && json.errors.length > 0
+            ? json.errors.join(" | ")
+            : json.error || "Échec de l'envoi de l'e-mail de test.";
+        setEmailTestResult({ type: "err", text: detail });
+      }
+    } catch {
+      setEmailTestResult({ type: "err", text: "Erreur réseau lors du test e-mail." });
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -662,6 +712,116 @@ export function AdminSettings() {
               </button>
             </div>
           </form>
+
+          {/* Diagnostic & test e-mail transactionnel */}
+          {emailConfig && (
+            <div className="mt-6 space-y-4 border-t border-zinc-100 pt-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+                  <div>
+                    <h3 className="text-sm font-bold text-zinc-950">
+                      Notifications e-mail (Resend)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Confirmations client et alertes admin : nouvelle vente, livraison, annulation, remboursement, SAV.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                    emailConfig.configured
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {emailConfig.configured ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <AlertCircle className="h-3.5 w-3.5" />
+                  )}
+                  {emailConfig.configured ? "Opérationnel" : "À compléter"}
+                </span>
+              </div>
+
+              <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    Expéditeur (EMAIL_FROM)
+                  </p>
+                  <p className="mt-0.5 break-all font-semibold text-zinc-900">
+                    {emailConfig.from}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    Alertes admin envoyées à
+                  </p>
+                  <p className="mt-0.5 break-all font-semibold text-zinc-900">
+                    {emailConfig.adminRecipients.length > 0
+                      ? emailConfig.adminRecipients.join(", ")
+                      : "Aucune adresse (définissez ADMIN_EMAIL)"}
+                  </p>
+                </div>
+              </div>
+
+              {!emailConfig.configured && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
+                  <p className="font-bold">
+                    Les e-mails ne partent pas encore automatiquement.
+                  </p>
+                  {emailConfig.missing.length > 0 && (
+                    <p className="mt-1">
+                      Variables manquantes sur Vercel :{" "}
+                      <code className="rounded bg-white/70 px-1 py-0.5 font-mono">
+                        {emailConfig.missing.join(", ")}
+                      </code>
+                    </p>
+                  )}
+                  {emailConfig.usingTestSender && (
+                    <p className="mt-1">
+                      L&apos;expéditeur actuel est l&apos;adresse de test Resend
+                      (envoi limité à votre propre compte). Configurez{" "}
+                      <code className="rounded bg-white/70 px-1 py-0.5 font-mono">
+                        EMAIL_FROM
+                      </code>{" "}
+                      avec un domaine vérifié dans Resend.
+                    </p>
+                  )}
+                  <p className="mt-1">
+                    Résolvez la configuration puis redéployez. Les échecs restent visibles dans les messages d&apos;erreur ci-dessous.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSendTestEmail}
+                  disabled={testingEmail}
+                  className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-bold text-zinc-900 transition hover:border-zinc-950 hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  {testingEmail ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  {testingEmail ? "Envoi du test…" : "Envoyer un e-mail de test"}
+                </button>
+                {emailTestResult && (
+                  <p
+                    className={`flex-1 text-xs font-semibold ${
+                      emailTestResult.type === "ok"
+                        ? "text-emerald-700"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {emailTestResult.text}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -32,6 +32,28 @@ test("order emails cover new sale, delivered and cancelled alerts for admin", ()
   assert.match(email, /escapeHtml\(order\.customerName\)/);
 });
 
+test("admin can diagnose email configuration and send a test email", () => {
+  const email = read("src/lib/email.ts");
+  assert.match(email, /export function getEmailConfigStatus\(/);
+  assert.match(email, /export async function sendEmailConfigurationTest\(/);
+  assert.match(email, /RESEND_API_KEY/);
+  assert.match(email, /EMAIL_FROM/);
+  assert.match(email, /onboarding@resend\\.dev/);
+
+  const adminRoute = read("src/app/api/admin/route.ts");
+  assert.match(adminRoute, /action: z\.literal\("send_test_email"\)/);
+  assert.match(adminRoute, /emailConfig: getEmailConfigStatus\(store\.settings\.supportEmail\)/);
+  assert.match(adminRoute, /sendEmailConfigurationTest\(/);
+
+  const settingsUi = read("src/components/admin/AdminSettings.tsx");
+  assert.match(settingsUi, /Notifications e-mail \(Resend\)/);
+  assert.match(settingsUi, /Envoyer un e-mail de test/);
+  assert.match(settingsUi, /Variables manquantes sur Vercel/);
+
+  const ordersUi = read("src/components/admin/AdminOrders.tsx");
+  assert.match(ordersUi, /E-mails transactionnels non configurés/);
+});
+
 test("routes trigger admin notifications on creation, status updates and webhooks", () => {
   const ordersRoute = read("src/app/api/orders/route.ts");
   assert.match(ordersRoute, /sendOrderConfirmationEmails\(/);

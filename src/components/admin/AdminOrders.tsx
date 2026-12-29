@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, ExternalLink, Download } from "lucide-react";
+import { Search, ExternalLink, Download, AlertCircle } from "lucide-react";
 import { formatPrice, formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
@@ -36,6 +36,11 @@ export function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [emailConfig, setEmailConfig] = useState<{
+    configured: boolean;
+    missing: string[];
+    usingTestSender: boolean;
+  } | null>(null);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -43,6 +48,7 @@ export function AdminOrders() {
       const res = await fetch("/api/admin", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
+        setEmailConfig(json.emailConfig || null);
         setOrders(
           (json.orders || []).map((o: any) => ({
             id: String(o.id || ""),
@@ -220,6 +226,21 @@ export function AdminOrders() {
           Exporter CSV
         </button>
       </div>
+
+      {emailConfig && !emailConfig.configured && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            <strong>E-mails transactionnels non configurés :</strong> les clients et
+            l&apos;administrateur ne recevront pas de notifications tant que{" "}
+            {emailConfig.missing.length > 0
+              ? emailConfig.missing.join(" et ")
+              : "EMAIL_FROM"}{" "}
+            ne sera pas configuré (Resend). Rendez-vous dans{" "}
+            <strong>Paramètres → Général &amp; Vitrine</strong> pour tester l&apos;envoi.
+          </p>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm border-collapse">

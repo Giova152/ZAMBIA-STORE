@@ -53,7 +53,7 @@ Plateforme e-commerce web & mobile responsive (**Next.js 15 + React 19 + TypeScr
 - **Commandes** : mise à jour des statuts avec confirmation, notification e-mail client + copie admin (vente confirmée, expédition, livraison, annulation, remboursement), retour explicite sur l'envoi de l'e-mail et bouton **Voir le reçu** direct
 - **SAV & Avis clients** : suivi/réponse tickets SAV + modération des avis (Publier / Masquer / Supprimer / Réponse officielle)
 - **Blog & Publication sociale** : création, édition, publication/dépublication d'articles + file de publication sociale avec copie rapide (texte + lien)
-- **Paramètres Boutique** : tarifs et seuil de livraison, frais flocage/écusson, CRUD complet des **codes promo** et relance panier, textes vitrine, ambiance musicale, liens réseaux sociaux pied de page, IBAN/BIC
+- **Paramètres Boutique** : tarifs et seuil de livraison, frais flocage/écusson, CRUD complet des **codes promo** et relance panier, textes vitrine, ambiance musicale, liens réseaux sociaux pied de page, IBAN/BIC, **diagnostic e-mail Resend + bouton d'envoi d'e-mail de test** (expéditeur, destinataires admin, variables manquantes)
 - **Utilisateurs & Audit** : journalisation des actions critiques
 
 ---
