@@ -385,8 +385,8 @@ export function AdminProducts() {
             <input
               required
               type="number"
-              step="0.5"
-              min="5"
+              step="0.01"
+              min="1"
               value={newProd.price}
               onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
               placeholder="39"
@@ -587,7 +587,8 @@ export function AdminProducts() {
                         <input
                           name="priceEur"
                           type="number"
-                          step="0.5"
+                          step="0.01"
+                          min="1"
                           defaultValue={(p.basePriceCents / 100).toFixed(2)}
                           className="input-field text-xs"
                         />
@@ -720,8 +721,8 @@ export function AdminProducts() {
                               <input
                                 name="priceEur"
                                 type="number"
-                                step="0.5"
-                                min="5"
+                                step="0.01"
+                                min="1"
                                 defaultValue={(v.priceCents / 100).toFixed(2)}
                                 className="w-16 rounded border border-zinc-300 px-1.5 py-1 text-[10px] font-bold"
                               />

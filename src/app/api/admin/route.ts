@@ -493,7 +493,6 @@ export async function POST(req: NextRequest) {
       case "update_product": {
         const prod = store.products.find((p) => p.id === input.productId);
         if (!prod) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
-        const priceDelta = input.basePriceCents - prod.basePriceCents;
         prod.title = input.title;
         if (input.titleEn) prod.titleEn = input.titleEn;
         prod.subtitle = input.subtitle;
@@ -510,10 +509,15 @@ export async function POST(req: NextRequest) {
           prod.backImage = input.backImage.trim() || undefined;
         }
 
-        if (input.syncVariantsPrice && priceDelta !== 0) {
-          for (const v of store.variants) {
-            if (v.productId === prod.id) {
-              v.priceCents = Math.max(100, v.priceCents + priceDelta);
+        if (input.syncVariantsPrice) {
+          const productVariants = store.variants.filter((v) => v.productId === prod.id);
+          if (productVariants.length > 0) {
+            const currentMinVariant = Math.min(...productVariants.map((v) => v.priceCents));
+            const effectiveDelta = input.basePriceCents - currentMinVariant;
+            if (effectiveDelta !== 0) {
+              for (const v of productVariants) {
+                v.priceCents = Math.max(100, v.priceCents + effectiveDelta);
+              }
             }
           }
         }
