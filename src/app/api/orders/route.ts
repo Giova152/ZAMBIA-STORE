@@ -90,6 +90,14 @@ function toPublicOrder(order: Order): Omit<Order, "internalNotes"> {
 }
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIpFromHeaders(req.headers);
+  if (!checkRateLimit(`order-lookup:${ip}`, { max: 30, windowMs: 10 * 60 * 1000 }).allowed) {
+    return NextResponse.json(
+      { error: "Trop de recherches de suivi. Réessayez dans quelques minutes." },
+      { status: 429 }
+    );
+  }
+
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get("reference")?.trim().toUpperCase();
   const email = searchParams.get("email")?.trim().toLowerCase();

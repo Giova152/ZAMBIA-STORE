@@ -53,6 +53,45 @@ export function middleware(req: NextRequest) {
   const ip = getClientIP(req);
 
   // ================================================================
+  // 0. PROTECTION CSRF (bloquer les mutations /api/* cross-origin hors webhooks)
+  // ================================================================
+  const isWebhook = pathname.startsWith("/api/webhooks/");
+  const isMutation =
+    pathname.startsWith("/api/") &&
+    !isWebhook &&
+    req.method !== "GET" &&
+    req.method !== "HEAD" &&
+    req.method !== "OPTIONS";
+
+  if (isMutation) {
+    const originHeader = req.headers.get("origin");
+    if (originHeader) {
+      try {
+        const originHost = new URL(originHeader).host.toLowerCase();
+        const requestHost = (
+          req.headers.get("x-forwarded-host") ||
+          req.headers.get("host") ||
+          ""
+        )
+          .split(",")[0]
+          .trim()
+          .toLowerCase();
+        if (requestHost && originHost !== requestHost) {
+          return NextResponse.json(
+            { error: "Origine de requête non autorisée." },
+            { status: 403 }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: "En-tête d'origine invalide." },
+          { status: 403 }
+        );
+      }
+    }
+  }
+
+  // ================================================================
   // 1. RATE LIMITING ciblé (auth back-office + mutations de paiement)
   //    Ne jamais limiter les GET de polling FeexPay ni les appels admin
   //    authentifiés (sinon le back-office se bloque après 10 actions).
@@ -102,6 +141,8 @@ export function middleware(req: NextRequest) {
   );
   res.headers.set("X-XSS-Protection", "1; mode=block");
   res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  res.headers.set("X-Permitted-Cross-Domain-Policies", "none");
   res.headers.set("Content-Security-Policy", buildContentSecurityPolicy());
 
   // ================================================================

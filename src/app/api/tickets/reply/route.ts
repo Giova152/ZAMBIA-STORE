@@ -6,7 +6,11 @@ import {
   syncTicketToSupabase,
   writeStoreAsync,
 } from "@/lib/store-server";
-import { sendSupportTicketClientReplyEmail } from "@/lib/email";
+import {
+  getAdminNotificationRecipients,
+  sendSupportTicketClientReplyEmail,
+} from "@/lib/email";
+import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security";
 
 const ReplySchema = z.object({
   ticketNumber: z.string().min(3).max(40),
@@ -19,6 +23,14 @@ const ReplySchema = z.object({
  * Vérifie que l'e-mail correspond bien au demandeur du ticket.
  */
 export async function POST(req: NextRequest) {
+  const ip = getClientIpFromHeaders(req.headers);
+  if (!checkRateLimit(`ticket-reply:${ip}`, { max: 12, windowMs: 10 * 60 * 1000 }).allowed) {
+    return NextResponse.json(
+      { error: "Trop de messages envoyés. Réessayez dans quelques minutes." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json();
     const parsed = ReplySchema.safeParse(body);
@@ -73,13 +85,12 @@ export async function POST(req: NextRequest) {
     await writeStoreAsync(store);
     await syncTicketToSupabase(ticket);
 
-    const staffRecipients = [
+    const staffRecipients = getAdminNotificationRecipients([
       store.settings.supportEmail,
-      process.env.ADMIN_EMAIL || "",
       ...(store.staff || [])
         .filter((s) => s.active && s.role === "admin")
         .map((s) => s.email),
-    ].filter(Boolean);
+    ]);
 
     const adminEmailSent = await sendSupportTicketClientReplyEmail(
       ticket,
