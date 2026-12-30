@@ -335,15 +335,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
     };
 
-    sb.auth
-      .getUser()
-      .then(async ({ data }) => {
+    // Restauration instantanée depuis le cache local si disponible
+    try {
+      const cached = localStorage.getItem(STORAGE_KEYS.user);
+      if (cached) {
+        const parsedUser = JSON.parse(cached) as StoreUser;
+        if (parsedUser?.id && parsedUser?.email) {
+          setCurrentUser(parsedUser);
+        }
+      }
+    } catch {}
+
+    Promise.race([
+      sb.auth.getUser().catch(() => ({ data: { user: null }, error: new Error("timeout") })),
+      new Promise<{ data: { user: null }; error: Error }>((resolve) =>
+        setTimeout(() => resolve({ data: { user: null }, error: new Error("timeout") }), 5000)
+      ),
+    ])
+      .then(async (res) => {
         if (!mounted) return;
-        if (data.user) {
-          const mapped = await mapSupabaseUser(data.user);
-          if (mounted) setCurrentUser(mapped);
-        } else {
-          setCurrentUser(null);
+        if (res.data?.user) {
+          const mapped = await mapSupabaseUser(res.data.user);
+          if (mounted) {
+            setCurrentUser(mapped);
+            try {
+              localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(mapped));
+            } catch {}
+          }
+        } else if (!("error" in res && res.error)) {
+          // Ne pas effacer un utilisateur restauré localement si le navigateur ne peut pas joindre supabase.co
+          const hasLocal = (() => {
+            try {
+              return Boolean(localStorage.getItem(STORAGE_KEYS.user));
+            } catch {
+              return false;
+            }
+          })();
+          if (!hasLocal) setCurrentUser(null);
         }
       })
       .finally(() => {
@@ -357,9 +385,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (session?.user) {
         const mapped = await mapSupabaseUser(session.user);
-        if (mounted) setCurrentUser(mapped);
-      } else {
+        if (mounted) {
+          setCurrentUser(mapped);
+          try {
+            localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(mapped));
+          } catch {}
+        }
+      } else if (event === "SIGNED_OUT") {
         setCurrentUser(null);
+        try {
+          localStorage.removeItem(STORAGE_KEYS.user);
+        } catch {}
       }
     });
 
@@ -576,44 +612,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       }
 
-      const { data, error } = await sb.auth.signUp({
-        email: cleanEmail,
-        password: params.password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/compte`,
-          data: {
-            full_name: cleanName,
-            phone: cleanPhone || "",
-          },
-        },
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch("/api/auth/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "signup",
+            fullName: cleanName,
+            email: cleanEmail,
+            password: params.password,
+            phone: cleanPhone,
+          }),
+          signal: controller.signal,
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          needsEmailConfirmation?: boolean;
+          user?: StoreUser;
+          session?: { access_token: string; refresh_token: string } | null;
+        } | null;
 
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("already registered") || msg.includes("already exists")) {
+        if (!res.ok || !data?.ok) {
           return {
             ok: false,
-            error: "Un compte existe déjà avec cette adresse e-mail. Connectez-vous.",
+            error: data?.error || "Impossible de créer le compte pour le moment.",
           };
         }
-        return { ok: false, error: error.message };
-      }
 
-      if (data.user && data.session) {
-        await sb
-          .from("profiles")
-          .upsert({
-            id: data.user.id,
-            email: cleanEmail,
-            full_name: cleanName,
-            phone: cleanPhone || null,
-            role: "client",
-          })
-          .then(() => undefined, () => undefined);
-        return { ok: true, needsEmailConfirmation: false };
-      }
+        if (data.user) {
+          setCurrentUser(data.user);
+          try {
+            localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
+          } catch {}
+        }
 
-      return { ok: true, needsEmailConfirmation: true };
+        if (data.session) {
+          sb.auth.setSession(data.session).catch(() => undefined);
+        }
+
+        return { ok: true, needsEmailConfirmation: Boolean(data.needsEmailConfirmation) };
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        return {
+          ok: false,
+          error: isAbort
+            ? "La requête a pris trop de temps. Vérifiez votre connexion et réessayez."
+            : "Erreur réseau lors de la création du compte. Veuillez réessayer.",
+        };
+      } finally {
+        clearTimeout(timer);
+      }
     },
     []
   );
@@ -642,26 +693,56 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       }
 
-      const { error } = await sb.auth.signInWithPassword({
-        email: cleanEmail,
-        password: params.password,
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch("/api/auth/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "login",
+            email: cleanEmail,
+            password: params.password,
+          }),
+          signal: controller.signal,
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          user?: StoreUser;
+          session?: { access_token: string; refresh_token: string } | null;
+        } | null;
 
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("invalid login") || msg.includes("invalid credentials")) {
-          return { ok: false, error: "E-mail ou mot de passe incorrect." };
-        }
-        if (msg.includes("email not confirmed")) {
+        if (!res.ok || !data?.ok) {
           return {
             ok: false,
-            error: "Veuillez confirmer votre e-mail via le lien reçu avant de vous connecter.",
+            error: data?.error || "E-mail ou mot de passe incorrect.",
           };
         }
-        return { ok: false, error: error.message };
-      }
 
-      return { ok: true };
+        if (data.user) {
+          setCurrentUser(data.user);
+          try {
+            localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
+          } catch {}
+        }
+
+        if (data.session) {
+          sb.auth.setSession(data.session).catch(() => undefined);
+        }
+
+        return { ok: true };
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        return {
+          ok: false,
+          error: isAbort
+            ? "La connexion a expiré. Vérifiez votre réseau et réessayez."
+            : "Erreur réseau lors de la connexion. Veuillez réessayer.",
+        };
+      } finally {
+        clearTimeout(timer);
+      }
     },
     []
   );
@@ -675,20 +756,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           error: "La réinitialisation par e-mail nécessite Supabase Auth configuré.",
         };
       }
-      const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}/compte`,
-      });
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("rate limit") || msg.includes("too many")) {
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch("/api/auth/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "reset",
+            email: email.trim().toLowerCase(),
+          }),
+          signal: controller.signal,
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+        } | null;
+
+        if (!res.ok || !data?.ok) {
           return {
             ok: false,
-            error: "Trop de demandes. Réessayez dans quelques minutes.",
+            error: data?.error || "Impossible d'envoyer le lien de réinitialisation.",
           };
         }
-        return { ok: false, error: error.message };
+        return { ok: true };
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        return {
+          ok: false,
+          error: isAbort
+            ? "La demande a expiré. Vérifiez votre réseau et réessayez."
+            : "Erreur réseau. Veuillez réessayer.",
+        };
+      } finally {
+        clearTimeout(timer);
       }
-      return { ok: true };
     },
     []
   );

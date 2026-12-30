@@ -686,3 +686,50 @@ export async function sendCartReminderEmail(
     ),
   });
 }
+
+export async function sendWelcomeCustomerEmail(
+  email: string,
+  fullName: string,
+  siteUrlOverride?: string
+): Promise<EmailSendResult> {
+  const siteUrl = getSiteUrl(siteUrlOverride);
+  const safeName = escapeHtml(fullName || email.split("@")[0] || "Client");
+  return sendTransactionalEmail({
+    to: email,
+    subject: "Bienvenue chez ZAMBIA STORE — Votre compte client est actif",
+    html: wrapEmailLayout(
+      "Bienvenue chez ZAMBIA STORE",
+      `
+        <p>Bonjour <strong>${safeName}</strong>,</p>
+        <p>Votre compte client <strong>ZAMBIA STORE</strong> a bien été créé et activé.</p>
+        <p>Vous pouvez dès maintenant suivre vos commandes, retrouver vos favoris sur tous vos appareils et enregistrer vos adresses de livraison.</p>
+        <p style="margin-top:18px;">
+          <a href="${siteUrl}/compte" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Accéder à mon espace client</a>
+        </p>
+        <p style="margin-top:14px;font-size:12px;color:#71717a;">Merci pour votre confiance — L'équipe ZAMBIA STORE.</p>
+      `
+    ),
+  });
+}
+
+export async function sendPasswordResetEmail(
+  email: string,
+  resetUrl: string
+): Promise<EmailSendResult> {
+  const safeUrl = escapeHtml(resetUrl);
+  return sendTransactionalEmail({
+    to: email,
+    subject: "ZAMBIA STORE — Réinitialisation de votre mot de passe",
+    html: wrapEmailLayout(
+      "Réinitialiser votre mot de passe",
+      `
+        <p>Bonjour,</p>
+        <p>Vous avez demandé à réinitialiser le mot de passe de votre compte <strong>ZAMBIA STORE</strong>.</p>
+        <p style="margin-top:18px;">
+          <a href="${safeUrl}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Choisir un nouveau mot de passe</a>
+        </p>
+        <p style="margin-top:14px;font-size:12px;color:#71717a;">Ce lien est valable pendant 1 heure. Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.</p>
+      `
+    ),
+  });
+}
