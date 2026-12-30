@@ -7,14 +7,14 @@ import {
   Gem,
   Gift,
   Heart,
-  Lightbulb,
-  Sparkles,
+  PackageCheck,
+  ShieldCheck,
 } from "lucide-react";
 import {
   CelebrationIcon,
   getCelebrationTheme,
 } from "@/lib/celebration";
-import { formatDate, getOrderStatusLabel } from "@/lib/format";
+import { formatDate, formatPrice, getOrderStatusLabel } from "@/lib/format";
 import type { Locale, Order } from "@/types/store";
 
 interface CelebrationCardProps {
@@ -24,7 +24,7 @@ interface CelebrationCardProps {
 }
 
 const ICONS: Record<CelebrationIcon, React.ComponentType<{ className?: string }>> = {
-  sparkles: Sparkles,
+  package: PackageCheck,
   gift: Gift,
   award: Award,
   gem: Gem,
@@ -37,43 +37,73 @@ const GENERIC_COPY: Record<
   {
     eyebrow: string;
     noteLabel: string;
-    orderLabel: string;
+    refLabel: string;
+    dateLabel: string;
+    destinationLabel: string;
+    totalLabel: string;
+    statusLabel: string;
+    guaranteeLabel: string;
+    guaranteeValue: string;
+    atelierLabel: string;
+    atelierValue: string;
     thankYou: string;
-    sealTop: string;
-    sealBottom: string;
   }
 > = {
   fr: {
-    eyebrow: "Carte de félicitations",
-    noteLabel: "Votre besoin exprimé",
-    orderLabel: "Commande",
+    eyebrow: "ZAMBIA STORE · Confirmation officielle",
+    noteLabel: "Note client",
+    refLabel: "Référence",
+    dateLabel: "Date",
+    destinationLabel: "Destination",
+    totalLabel: "Total réglé",
+    statusLabel: "Statut",
+    guaranteeLabel: "Garantie",
+    guaranteeValue: "30 jours satisfait ou remboursé",
+    atelierLabel: "Préparation",
+    atelierValue: "Contrôle qualité & expédition soignée",
     thankYou: "Merci pour votre confiance",
-    sealTop: "Merci",
-    sealBottom: "Atelier",
   },
   en: {
-    eyebrow: "Congratulations card",
-    noteLabel: "What you told us",
-    orderLabel: "Order",
+    eyebrow: "ZAMBIA STORE · Official confirmation",
+    noteLabel: "Customer note",
+    refLabel: "Reference",
+    dateLabel: "Date",
+    destinationLabel: "Destination",
+    totalLabel: "Total paid",
+    statusLabel: "Status",
+    guaranteeLabel: "Guarantee",
+    guaranteeValue: "30-day money-back guarantee",
+    atelierLabel: "Fulfillment",
+    atelierValue: "Quality check & careful dispatch",
     thankYou: "Thank you for your trust",
-    sealTop: "Thank you",
-    sealBottom: "Atelier",
   },
   es: {
-    eyebrow: "Tarjeta de felicitación",
-    noteLabel: "Su necesidad expresada",
-    orderLabel: "Pedido",
+    eyebrow: "ZAMBIA STORE · Confirmación oficial",
+    noteLabel: "Nota del cliente",
+    refLabel: "Referencia",
+    dateLabel: "Fecha",
+    destinationLabel: "Destino",
+    totalLabel: "Total pagado",
+    statusLabel: "Estado",
+    guaranteeLabel: "Garantía",
+    guaranteeValue: "30 días de garantía de devolución",
+    atelierLabel: "Preparación",
+    atelierValue: "Control de calidad y envío cuidado",
     thankYou: "Gracias por su confianza",
-    sealTop: "Gracias",
-    sealBottom: "Atelier",
   },
   pt: {
-    eyebrow: "Cartão de felicitações",
-    noteLabel: "A sua necessidade expressa",
-    orderLabel: "Encomenda",
+    eyebrow: "ZAMBIA STORE · Confirmação oficial",
+    noteLabel: "Nota do cliente",
+    refLabel: "Referência",
+    dateLabel: "Data",
+    destinationLabel: "Destino",
+    totalLabel: "Total pago",
+    statusLabel: "Estado",
+    guaranteeLabel: "Garantia",
+    guaranteeValue: "30 dias satisfeito ou reembolsado",
+    atelierLabel: "Preparação",
+    atelierValue: "Controlo de qualidade e envio cuidado",
     thankYou: "Obrigado pela sua confiança",
-    sealTop: "Obrigado",
-    sealBottom: "Atelier",
   },
 };
 
@@ -83,135 +113,137 @@ export function CelebrationCard({ order, locale, className = "" }: CelebrationCa
   const Icon = ICONS[theme.icon] || CheckCircle2;
   const note = order.consumerAnswer?.note?.trim();
   const firstName = order.customerName.trim().split(/\s+/)[0] || order.customerName;
+  const destination = [order.shippingAddress?.city, order.shippingAddress?.country]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <section
-      className={`relative isolate overflow-hidden rounded-[28px] bg-zinc-950 bg-gradient-to-br ${theme.gradient} p-6 text-white shadow-[0_28px_70px_-32px_rgba(9,9,11,0.65)] sm:p-9 ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-950 bg-gradient-to-br ${theme.gradient} p-6 text-white shadow-[0_24px_60px_-28px_rgba(9,9,11,0.7)] sm:p-8 ${className}`}
       aria-labelledby="celebration-card-title"
     >
-      {/* Halos & texture décoratifs */}
+      {/* Liseré supérieur discret aux couleurs de l'atelier */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full blur-3xl ${theme.glow}`}
-      />
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute -bottom-36 -left-20 h-80 w-80 rounded-full bg-gradient-to-tr ${theme.seal} blur-2xl`}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.14]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.55) 1px, transparent 0)",
-          backgroundSize: "22px 22px",
-        }}
+        className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r ${theme.accent}`}
       />
 
-      {/* Éclats décoratifs animés */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <Sparkles className="celebrate-float absolute right-10 top-8 h-5 w-5 text-white/25" />
-        <Sparkles className="celebrate-float-slow absolute right-32 top-24 h-3.5 w-3.5 text-white/20" />
-        <Sparkles className="celebrate-float-slow absolute bottom-10 right-1/3 h-4 w-4 text-white/15" />
-      </div>
+      <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px] lg:items-stretch">
+        <div className="min-w-0 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                {copy.eyebrow}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${theme.badge}`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {getOrderStatusLabel(order.status, locale)}
+              </span>
+            </div>
 
-      <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/85 backdrop-blur-sm">
-              <Sparkles className="h-3 w-3" />
-              {copy.eyebrow}
-            </span>
-            <span
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-sm ${theme.badge}`}
-            >
-              {theme.motifLabel}
-            </span>
+            <div className="mt-5 flex items-start gap-4">
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] ${theme.iconClass}`}
+              >
+                <Icon className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <h1
+                  id="celebration-card-title"
+                  className="font-display text-2xl font-bold leading-snug tracking-tight text-white sm:text-[1.85rem]"
+                >
+                  {theme.title}
+                </h1>
+                <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-300">
+                  {theme.body}
+                </p>
+              </div>
+            </div>
+
+            {note && (
+              <figure className="mt-5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                <figcaption className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                  {copy.noteLabel}
+                </figcaption>
+                <blockquote className="mt-1 text-sm italic leading-relaxed text-zinc-200">
+                  « {note} »
+                </blockquote>
+              </figure>
+            )}
           </div>
 
-          <div className="mt-5 flex items-start gap-4">
-            <div
-              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 shadow-inner backdrop-blur-sm ${theme.iconClass}`}
-            >
-              <Icon className="h-7 w-7" />
+          {/* Barre de récapitulatif factuel */}
+          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 sm:grid-cols-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {copy.refLabel}
+              </p>
+              <p className="mt-0.5 font-mono text-xs font-bold text-white">{order.reference}</p>
             </div>
-            <div className="min-w-0">
-              <h1
-                id="celebration-card-title"
-                className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-[2rem]"
-              >
-                {theme.title}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/80">
-                {theme.body}
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {copy.dateLabel}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-zinc-200">
+                {formatDate(order.createdAt, locale)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {copy.destinationLabel}
+              </p>
+              <p className="mt-0.5 truncate text-xs font-medium text-zinc-200">
+                {destination || "—"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {copy.totalLabel}
+              </p>
+              <p className="mt-0.5 text-xs font-bold text-white">
+                {formatPrice(order.totalCents, locale)}
               </p>
             </div>
           </div>
+        </div>
 
-          <div
-            aria-hidden="true"
-            className={`mt-6 h-px w-full rounded-full bg-gradient-to-r ${theme.accent} opacity-70`}
-          />
-
-          {note && (
-            <figure className="mt-5 rounded-2xl border border-white/10 bg-black/20 px-4 py-3.5 backdrop-blur-sm">
-              <figcaption className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">
-                {copy.noteLabel}
-              </figcaption>
-              <blockquote className="mt-1 text-sm italic leading-relaxed text-white/90">
-                « {note} »
-              </blockquote>
-            </figure>
-          )}
-
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3.5 backdrop-blur-sm">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-copper-100">
-              <Lightbulb className="h-4 w-4" />
+        {/* Panneau latéral Atelier sobre et réaliste */}
+        <aside className="flex flex-col justify-between rounded-xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <span className="font-display text-sm font-bold tracking-[0.16em] text-white">
+                ZAMBIA STORE
+              </span>
+              <ShieldCheck className={`h-4 w-4 ${theme.iconClass}`} />
             </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/65">
+
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {copy.atelierLabel}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-zinc-200">{copy.atelierValue}</p>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 {theme.tipTitle}
               </p>
-              <p className="mt-1 text-sm leading-relaxed text-white/85">{theme.tip}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-zinc-300">{theme.tip}</p>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white">
-              <CheckCircle2 className="h-3.5 w-3.5 text-white/80" />
-              <span className="font-mono">{order.reference}</span>
-            </span>
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-white/80">
-              {getOrderStatusLabel(order.status, locale)}
-            </span>
-            <span className="text-white/55">{formatDate(order.createdAt, locale)}</span>
-            <span className="text-white/70">
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              {copy.guaranteeLabel}
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-zinc-100">{copy.guaranteeValue}</p>
+            <p className="mt-2 text-[11px] text-zinc-400">
               {firstName ? `${copy.thankYou}, ${firstName}.` : copy.thankYou}
-            </span>
+            </p>
           </div>
-        </div>
-
-        {/* Sceau décoratif */}
-        <div className="hidden lg:flex lg:flex-col lg:items-center lg:justify-center">
-          <div className="relative flex h-36 w-36 items-center justify-center rounded-full border border-white/20 bg-white/[0.06] backdrop-blur-sm">
-            <div className="absolute inset-2 rounded-full border border-dashed border-white/25" />
-            <div className="flex flex-col items-center text-center">
-              <Sparkles className={`h-4 w-4 ${theme.iconClass}`} />
-              <span className="mt-1 font-display text-2xl font-bold leading-none tracking-tight">
-                ZS
-              </span>
-              <span className="mt-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/65">
-                {copy.sealTop}
-              </span>
-              <span className="text-[10px] uppercase tracking-[0.2em] text-white/45">
-                {copy.sealBottom}
-              </span>
-            </div>
-          </div>
-          <p className="mt-4 max-w-[9rem] text-center text-[11px] leading-relaxed text-white/50">
-            {copy.orderLabel} · {order.reference}
-          </p>
-        </div>
+        </aside>
       </div>
     </section>
   );

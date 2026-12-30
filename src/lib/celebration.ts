@@ -6,7 +6,7 @@ import type {
 
 export type CelebrationThemeKey = PurchaseMotivation | "default";
 export type CelebrationIcon =
-  | "sparkles"
+  | "package"
   | "gift"
   | "award"
   | "gem"
@@ -45,58 +45,58 @@ const VISUALS: Record<
   >
 > = {
   style_quotidien: {
-    icon: "sparkles",
-    gradient: "from-emeraldBrand-800 via-[#102A25] to-obsidian-900",
-    glow: "bg-emerald-400/20",
-    accent: "from-emerald-300 via-emerald-200 to-copper-100",
-    badge: "border-emerald-200/25 bg-emerald-300/10 text-emerald-100",
-    seal: "from-emerald-400/25 via-emerald-200/10 to-transparent",
-    iconClass: "text-emerald-100",
+    icon: "package",
+    gradient: "from-[#121615] via-[#111312] to-[#0b0c0d]",
+    glow: "bg-emerald-400/10",
+    accent: "from-emerald-300/70 via-copper-500/60 to-transparent",
+    badge: "border-emerald-300/25 bg-emerald-400/10 text-emerald-100",
+    seal: "from-emerald-400/15 via-transparent to-transparent",
+    iconClass: "text-emerald-200",
   },
   cadeau: {
     icon: "gift",
-    gradient: "from-[#3A1E14] via-[#251A17] to-obsidian-900",
-    glow: "bg-copper-500/25",
-    accent: "from-copper-100 via-amber-200 to-copper-500",
-    badge: "border-copper-100/25 bg-copper-500/15 text-copper-100",
-    seal: "from-copper-500/30 via-amber-200/10 to-transparent",
-    iconClass: "text-copper-100",
+    gradient: "from-[#181210] via-[#121010] to-[#0b0c0d]",
+    glow: "bg-copper-500/10",
+    accent: "from-copper-400/80 via-amber-200/50 to-transparent",
+    badge: "border-copper-200/25 bg-copper-500/15 text-copper-100",
+    seal: "from-copper-500/20 via-transparent to-transparent",
+    iconClass: "text-copper-200",
   },
   qualite_matiere: {
     icon: "award",
-    gradient: "from-[#0F2A25] via-emeraldBrand-800 to-obsidian-900",
-    glow: "bg-teal-400/15",
-    accent: "from-teal-200 via-emerald-200 to-copper-100",
+    gradient: "from-[#111716] via-[#101312] to-[#0b0c0d]",
+    glow: "bg-teal-400/10",
+    accent: "from-teal-200/70 via-emerald-300/50 to-transparent",
     badge: "border-teal-200/25 bg-teal-300/10 text-teal-100",
-    seal: "from-teal-400/25 via-emerald-200/10 to-transparent",
-    iconClass: "text-teal-100",
+    seal: "from-teal-400/15 via-transparent to-transparent",
+    iconClass: "text-teal-200",
   },
   edition_limitee: {
     icon: "gem",
-    gradient: "from-[#2A1E14] via-[#1D1814] to-obsidian-900",
-    glow: "bg-amber-400/20",
-    accent: "from-amber-200 via-copper-100 to-copper-500",
+    gradient: "from-[#171410] via-[#121110] to-[#0b0c0d]",
+    glow: "bg-amber-400/10",
+    accent: "from-amber-200/70 via-copper-500/60 to-transparent",
     badge: "border-amber-200/25 bg-amber-300/10 text-amber-100",
-    seal: "from-amber-400/25 via-amber-200/10 to-transparent",
-    iconClass: "text-amber-100",
+    seal: "from-amber-400/15 via-transparent to-transparent",
+    iconClass: "text-amber-200",
   },
   decouverte_marque: {
     icon: "heart",
-    gradient: "from-[#15221F] via-[#101B18] to-obsidian-900",
-    glow: "bg-rose-400/15",
-    accent: "from-copper-100 via-rose-200 to-emerald-200",
+    gradient: "from-[#131615] via-[#111213] to-[#0b0c0d]",
+    glow: "bg-copper-500/10",
+    accent: "from-copper-300/70 via-sand-200/50 to-transparent",
     badge: "border-white/15 bg-white/10 text-sand-100",
-    seal: "from-rose-400/20 via-copper-500/10 to-transparent",
-    iconClass: "text-rose-100",
+    seal: "from-copper-500/15 via-transparent to-transparent",
+    iconClass: "text-copper-100",
   },
   default: {
     icon: "check",
-    gradient: "from-obsidian-900 via-emeraldBrand-800 to-[#2B1A12]",
-    glow: "bg-copper-500/20",
-    accent: "from-copper-100 via-emerald-200 to-amber-200",
+    gradient: "from-[#121315] via-[#0e1011] to-[#0a0a0b]",
+    glow: "bg-copper-500/10",
+    accent: "from-copper-400/70 via-emerald-300/50 to-transparent",
     badge: "border-white/15 bg-white/10 text-sand-100",
-    seal: "from-copper-500/25 via-emerald-200/10 to-transparent",
-    iconClass: "text-sand-100",
+    seal: "from-copper-500/15 via-transparent to-transparent",
+    iconClass: "text-emerald-200",
   },
 };
 
@@ -139,10 +139,10 @@ const COPY: Record<Locale, Record<CelebrationThemeKey, CelebrationCopy>> = {
     },
     default: {
       motifLabel: "Commande confirmée",
-      title: "Félicitations pour votre commande !",
-      body: "Votre commande est bien confirmée. Notre atelier prépare votre pièce avec le plus grand soin.",
+      title: "Merci pour votre commande",
+      body: "Votre commande est enregistrée et prise en charge par notre atelier pour le contrôle qualité et l'expédition.",
       tipTitle: "Prochaine étape",
-      tip: "Suivez la préparation et l'expédition de votre commande à tout moment depuis votre espace de suivi.",
+      tip: "Suivez chaque étape de préparation et d'expédition à tout moment depuis votre espace de suivi.",
     },
   },
   en: {
