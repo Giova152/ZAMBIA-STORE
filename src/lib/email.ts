@@ -143,9 +143,30 @@ export async function sendTransactionalEmail(
   }
 
   try {
+    const rawList = Array.isArray(params.to) ? params.to : [params.to];
+    const resolvedTo = gmailUser
+      ? rawList.map((addr) => {
+          const clean = addr.trim();
+          if (clean.toLowerCase() === gmailUser.toLowerCase()) {
+            const atIdx = clean.indexOf("@");
+            if (atIdx > 0) {
+              const local = clean.slice(0, atIdx);
+              const domain = clean.slice(atIdx + 1).toLowerCase();
+              if (
+                (domain === "gmail.com" || domain === "googlemail.com") &&
+                !local.includes("+")
+              ) {
+                return `${local}+zambia@${domain}`;
+              }
+            }
+          }
+          return clean;
+        })
+      : rawList;
+
     await transporter.sendMail({
       from,
-      to: Array.isArray(params.to) ? params.to.join(", ") : params.to,
+      to: resolvedTo.join(", "),
       subject: params.subject,
       html: params.html,
       replyTo: params.replyTo,
@@ -201,7 +222,11 @@ export function getAdminNotificationRecipients(
   explicit?: string | string[]
 ): string[] {
   const extras = Array.isArray(explicit) ? explicit : explicit ? [explicit] : [];
-  const candidates = [process.env.ADMIN_EMAIL || "", ...extras];
+  const candidates = [
+    process.env.ADMIN_EMAIL || "",
+    process.env.GMAIL_USER || "",
+    ...extras,
+  ];
   const unique = new Set<string>();
   for (const candidate of candidates) {
     const email = candidate.trim().toLowerCase();
@@ -526,11 +551,14 @@ export async function sendOrderConfirmationEmails(
     `
   );
 
-  const customer = await sendTransactionalEmail({
-    to: order.customerEmail,
-    subject: `ZAMBIA STORE — Confirmation de votre commande ${order.reference}`,
-    html,
-  });
+  const [customer, admin] = await Promise.all([
+    sendTransactionalEmail({
+      to: order.customerEmail,
+      subject: `ZAMBIA STORE — Confirmation de votre commande ${order.reference}`,
+      html,
+    }),
+    sendAdminOrderNotificationEmail(order, "new", adminEmails),
+  ]);
   if (!customer.ok) {
     console.error(
       "[Email] Confirmation client non envoyée :",
@@ -538,7 +566,6 @@ export async function sendOrderConfirmationEmails(
       customer.error
     );
   }
-  const admin = await sendAdminOrderNotificationEmail(order, "new", adminEmails);
   return { customer, admin };
 }
 
