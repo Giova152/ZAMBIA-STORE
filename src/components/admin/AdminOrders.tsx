@@ -2,9 +2,28 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, ExternalLink, Download, AlertCircle } from "lucide-react";
+import { Search, ExternalLink, Download, AlertCircle, MapPin, ChevronDown, ChevronUp } from "lucide-react";
 import { formatPrice, formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
+
+interface OrderItemSummary {
+  productTitle: string;
+  size: string;
+  colorName: string;
+  material: string;
+  customPrintText?: string;
+  quantity: number;
+  unitPriceCents: number;
+}
+
+interface OrderShippingAddress {
+  fullName?: string;
+  line1: string;
+  line2?: string;
+  postalCode: string;
+  city: string;
+  country: string;
+}
 
 interface OrderRow {
   id: string;
@@ -12,6 +31,10 @@ interface OrderRow {
   trackingToken: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
+  shippingAddress?: OrderShippingAddress;
+  items: OrderItemSummary[];
+  promoCode?: string;
   totalCents: number;
   status: string;
   createdAt: string;
@@ -36,6 +59,7 @@ export function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [emailConfig, setEmailConfig] = useState<{
     configured: boolean;
     missing: string[];
@@ -56,6 +80,29 @@ export function AdminOrders() {
             trackingToken: String(o.trackingToken || ""),
             customerName: String(o.customerName || ""),
             customerEmail: String(o.customerEmail || ""),
+            customerPhone: o.customerPhone ? String(o.customerPhone) : undefined,
+            shippingAddress: o.shippingAddress
+              ? {
+                  fullName: o.shippingAddress.fullName ? String(o.shippingAddress.fullName) : undefined,
+                  line1: String(o.shippingAddress.line1 || ""),
+                  line2: o.shippingAddress.line2 ? String(o.shippingAddress.line2) : undefined,
+                  postalCode: String(o.shippingAddress.postalCode || ""),
+                  city: String(o.shippingAddress.city || ""),
+                  country: String(o.shippingAddress.country || ""),
+                }
+              : undefined,
+            items: Array.isArray(o.items)
+              ? o.items.map((it: any) => ({
+                  productTitle: String(it.productTitle || ""),
+                  size: String(it.size || ""),
+                  colorName: String(it.colorName || ""),
+                  material: String(it.material || ""),
+                  customPrintText: it.customPrintText ? String(it.customPrintText) : undefined,
+                  quantity: Number(it.quantity || 1),
+                  unitPriceCents: Number(it.unitPriceCents || 0),
+                }))
+              : [],
+            promoCode: o.promoCode ? String(o.promoCode) : undefined,
             totalCents: Number(o.totalCents || 0),
             status: String(o.status || "payee"),
             createdAt: String(o.createdAt || ""),
@@ -81,7 +128,9 @@ export function AdminOrders() {
     const matchQuery =
       o.reference.toLowerCase().includes(q) ||
       o.customerName.toLowerCase().includes(q) ||
-      o.customerEmail.toLowerCase().includes(q);
+      o.customerEmail.toLowerCase().includes(q) ||
+      (o.shippingAddress?.city || "").toLowerCase().includes(q) ||
+      (o.shippingAddress?.country || "").toLowerCase().includes(q);
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
     return matchQuery && matchStatus;
   });
@@ -139,6 +188,11 @@ export function AdminOrders() {
       "Date",
       "Client",
       "Email",
+      "Telephone",
+      "Adresse",
+      "Code postal",
+      "Ville",
+      "Pays",
       "Articles",
       "Total (EUR)",
       "Paiement",
@@ -154,6 +208,11 @@ export function AdminOrders() {
         formatDate(o.createdAt, "fr"),
         o.customerName,
         o.customerEmail,
+        o.customerPhone || "",
+        [o.shippingAddress?.line1, o.shippingAddress?.line2].filter(Boolean).join(", "),
+        o.shippingAddress?.postalCode || "",
+        o.shippingAddress?.city || "",
+        o.shippingAddress?.country || "",
         o.itemsCount,
         (o.totalCents / 100).toFixed(2).replace(".", ","),
         o.paymentMethod,
@@ -253,6 +312,9 @@ export function AdminOrders() {
                 Client
               </th>
               <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
+                Livraison
+              </th>
+              <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
                 Date
               </th>
               <th className="px-4 py-3 text-[10px] font-bold uppercase text-zinc-500">
@@ -269,63 +331,158 @@ export function AdminOrders() {
           <tbody className="divide-y divide-zinc-200">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500">
                   Aucune commande trouvée.
                 </td>
               </tr>
             ) : (
-              filtered.map((o) => (
-                <tr
-                  key={o.id}
-                  className="hover:bg-zinc-50 transition"
-                >
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-zinc-950">{o.reference}</p>
-                    <p className="text-[10px] text-zinc-500">
-                      {o.itemsCount} article(s)
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-zinc-900">{o.customerName}</p>
-                    <p className="text-[10px] text-zinc-500">{o.customerEmail}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="text-zinc-600">{formatDate(o.createdAt, "fr")}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-zinc-950">
-                      {formatPrice(o.totalCents, "fr")}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={o.status}
-                      onChange={(e) => handleStatusChange(o, e.target.value)}
-                      className="text-xs rounded border border-zinc-300 px-2 py-1 bg-white focus:outline-none"
-                    >
-                      {STATUS_OPTIONS.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {o.trackingToken ? (
-                      <Link
-                        href={`/confirmation/${encodeURIComponent(o.trackingToken)}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 transition hover:border-zinc-950 hover:text-zinc-950"
-                      >
-                        <span>Voir le reçu</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-zinc-400">—</span>
+              filtered.map((o) => {
+                const isExpanded = expandedId === o.id;
+                return (
+                  <React.Fragment key={o.id}>
+                    <tr className="hover:bg-zinc-50 transition">
+                      <td className="px-4 py-3">
+                        <p className="font-bold text-zinc-950">{o.reference}</p>
+                        <p className="text-[10px] text-zinc-500">
+                          {o.itemsCount} article(s)
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-zinc-900">{o.customerName}</p>
+                        <p className="text-[10px] text-zinc-500">{o.customerEmail}</p>
+                        {o.customerPhone && (
+                          <p className="text-[10px] text-zinc-500">{o.customerPhone}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {o.shippingAddress ? (
+                          <div className="text-xs text-zinc-700 max-w-[210px]">
+                            <p className="font-medium text-zinc-900 truncate">
+                              {o.shippingAddress.line1}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 truncate">
+                              {o.shippingAddress.postalCode} {o.shippingAddress.city} ·{" "}
+                              {o.shippingAddress.country}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-zinc-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="text-zinc-600">{formatDate(o.createdAt, "fr")}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-bold text-zinc-950">
+                          {formatPrice(o.totalCents, "fr")}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={o.status}
+                          onChange={(e) => handleStatusChange(o, e.target.value)}
+                          className="text-xs rounded border border-zinc-300 px-2 py-1 bg-white focus:outline-none"
+                        >
+                          {STATUS_OPTIONS.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedId(isExpanded ? null : o.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 transition hover:border-zinc-950 hover:text-zinc-950"
+                          >
+                            <span>Détails</span>
+                            {isExpanded ? (
+                              <ChevronUp className="h-3 w-3" />
+                            ) : (
+                              <ChevronDown className="h-3 w-3" />
+                            )}
+                          </button>
+                          {o.trackingToken && (
+                            <Link
+                              href={`/confirmation/${encodeURIComponent(o.trackingToken)}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 transition hover:border-zinc-950 hover:text-zinc-950"
+                            >
+                              <span>Reçu</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr className="bg-zinc-50/70">
+                        <td colSpan={7} className="px-4 py-4">
+                          <div className="grid gap-4 md:grid-cols-2 text-xs">
+                            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-1">
+                              <p className="flex items-center gap-1.5 font-bold text-zinc-950">
+                                <MapPin className="h-3.5 w-3.5 text-copper-600" />
+                                Adresse d&apos;expédition
+                              </p>
+                              <p className="font-semibold text-zinc-900">
+                                {o.shippingAddress?.fullName || o.customerName}
+                              </p>
+                              <p className="text-zinc-700">
+                                {o.shippingAddress?.line1}
+                                {o.shippingAddress?.line2 ? `, ${o.shippingAddress.line2}` : ""}
+                              </p>
+                              <p className="text-zinc-700">
+                                {o.shippingAddress?.postalCode} {o.shippingAddress?.city},{" "}
+                                {o.shippingAddress?.country}
+                              </p>
+                              {o.customerPhone && (
+                                <p className="text-zinc-600 pt-1">
+                                  Tél : <span className="font-mono font-semibold">{o.customerPhone}</span>
+                                </p>
+                              )}
+                            </div>
+                            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
+                              <p className="font-bold text-zinc-950">
+                                Articles commandés ({o.items.length})
+                              </p>
+                              <ul className="space-y-1.5">
+                                {o.items.map((item, idx) => (
+                                  <li
+                                    key={idx}
+                                    className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-1.5 last:border-0 last:pb-0"
+                                  >
+                                    <div>
+                                      <p className="font-semibold text-zinc-900">
+                                        {item.quantity}× {item.productTitle}
+                                      </p>
+                                      <p className="text-[11px] text-zinc-500">
+                                        {item.size} · {item.colorName} · {item.material}
+                                        {item.customPrintText
+                                          ? ` · Flocage : « ${item.customPrintText} »`
+                                          : ""}
+                                      </p>
+                                    </div>
+                                    <span className="font-bold text-zinc-950">
+                                      {formatPrice(item.unitPriceCents * item.quantity, "fr")}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <div className="pt-1 text-[11px] text-zinc-500 flex flex-wrap gap-x-4 gap-y-1">
+                                <span>Paiement : {o.paymentMethod}</span>
+                                {o.paymentRef && <span>Réf. {o.paymentRef}</span>}
+                                {o.promoCode && <span>Code promo : {o.promoCode}</span>}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                </tr>
-              ))
+                  </React.Fragment>
+                );
+              })
             )}
           </tbody>
         </table>
