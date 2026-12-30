@@ -20,6 +20,7 @@ import {
   MIN_PROMO_DISCOUNT_PERCENT,
 } from "@/lib/promo-codes";
 import { getRuntimeModeInfo } from "@/lib/supabase";
+import { refundStripePayment } from "@/lib/payment-verification";
 import { getAdminSessionFromRequest } from "@/lib/auth-session";
 import {
   canPerformAdminAction,
@@ -631,7 +632,29 @@ export async function POST(req: NextRequest) {
         const order = store.orders.find((o) => o.id === input.orderId);
         if (!order) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
         const prev = order.status;
-        order.status = input.status as OrderStatus;
+        const nextStatus = input.status as OrderStatus;
+
+        let refundId: string | undefined;
+        let refundedViaStripe = false;
+        if (
+          nextStatus === "remboursee" &&
+          prev !== "remboursee" &&
+          order.paymentMethod === "stripe" &&
+          order.paymentRef?.startsWith("pi_")
+        ) {
+          const refundRes = await refundStripePayment(order.paymentRef);
+          if (!refundRes.ok) {
+            return NextResponse.json({ error: refundRes.error }, { status: 502 });
+          }
+          refundId = refundRes.refundId;
+          refundedViaStripe = true;
+          const noteLine = `[${now}] Remboursement Stripe émis (${refundRes.refundId})`;
+          order.internalNotes = order.internalNotes
+            ? `${order.internalNotes}\n${noteLine}`
+            : noteLine;
+        }
+
+        order.status = nextStatus;
         if (typeof input.internalNotes === "string") {
           order.internalNotes = input.internalNotes;
         }
@@ -652,7 +675,9 @@ export async function POST(req: NextRequest) {
           action: "order.status_updated",
           entityType: "order",
           entityId: order.reference,
-          details: `Statut modifié : ${prev} -> ${order.status}`,
+          details: refundId
+            ? `Statut modifié : ${prev} -> ${order.status} (remboursement Stripe ${refundId})`
+            : `Statut modifié : ${prev} -> ${order.status}`,
         });
         await writeStoreAsync(store);
         await syncOrderToSupabase(order);
@@ -676,6 +701,8 @@ export async function POST(req: NextRequest) {
           emailSent,
           adminEmailSent,
           emailError,
+          refundedViaStripe,
+          refundId,
         });
       }
 

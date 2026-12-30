@@ -97,6 +97,53 @@ export async function verifyStripePayment(
   }
 }
 
+export type StripeRefundResult =
+  | { ok: true; refundId: string; alreadyRefunded?: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Déclenche un remboursement réel sur Stripe pour un PaymentIntent payé par carte.
+ */
+export async function refundStripePayment(
+  paymentIntentId: string
+): Promise<StripeRefundResult> {
+  const id = paymentIntentId.trim();
+  if (!id || !id.startsWith("pi_")) {
+    return {
+      ok: false,
+      error: "Référence de paiement Stripe invalide pour le remboursement.",
+    };
+  }
+
+  const stripe = getStripeClient();
+  if (!stripe) {
+    return {
+      ok: false,
+      error: "STRIPE_SECRET_KEY non configurée sur le serveur.",
+    };
+  }
+
+  try {
+    const refund = await stripe.refunds.create({
+      payment_intent: id,
+      reason: "requested_by_customer",
+    });
+    return { ok: true, refundId: refund.id };
+  } catch (err: any) {
+    const code = err?.code || err?.raw?.code;
+    if (code === "charge_already_refunded") {
+      return { ok: true, refundId: "already_refunded", alreadyRefunded: true };
+    }
+    console.error("[Stripe] Échec remboursement:", err?.message || err);
+    return {
+      ok: false,
+      error:
+        err?.message ||
+        "Impossible d'émettre le remboursement Stripe. Vérifiez le Dashboard Stripe.",
+    };
+  }
+}
+
 /**
  * Vérifie côté serveur auprès de FeexPay qu'une référence Mobile Money est
  * bien SUCCESSFUL et couvre le montant recalculé de la commande.

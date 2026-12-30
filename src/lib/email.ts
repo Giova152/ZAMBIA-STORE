@@ -404,7 +404,7 @@ function buildCustomerTrackingMessage(status: Order["status"]): string {
     case "annulee":
       return "Votre commande a été annulée. Si un paiement avait été effectué, notre équipe vous contactera pour le remboursement.";
     case "remboursee":
-      return "Le remboursement de votre commande a été traité.";
+      return "Le remboursement de votre commande a été traité sous 24h sur votre moyen de paiement d'origine.";
     default:
       return `Le statut de votre commande vient d'être mis à jour.`;
   }

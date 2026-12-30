@@ -65,7 +65,7 @@ export default function LegalPage() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-obsidian-700">
           {isFr
-            ? "Vous disposez d'une garantie 30 jours satisfait ou remboursé pour demander un échange ou un remboursement sur les pièces non personnalisées, via notre formulaire SAV en indiquant la référence de commande. Les pièces personnalisées (flocage, écusson) sont couvertes en cas de défaut qualité. Le remboursement est effectué sur le moyen de paiement d'origine après réception et contrôle du retour."
+            ? "Vous disposez d'une garantie 30 jours satisfait ou remboursé pour demander un échange ou un remboursement sur les pièces non personnalisées, via notre formulaire SAV en indiquant la référence de commande. Les pièces personnalisées (flocage, écusson) sont couvertes en cas de défaut qualité. Le remboursement est déclenché sous 24h maximum sur le moyen de paiement d'origine après validation du dossier."
             : isEs
             ? "Dispone de una garantía de 30 días satisfacción o reembolso para solicitar un cambio o reembolso en las piezas no personalizadas a través de nuestro formulario de atención al cliente, indicando la referencia del pedido. Las piezas personalizadas están cubiertas en caso de defecto de calidad. El reembolso se realiza en el método de pago original tras recibir y comprobar la devolución."
             : isPt

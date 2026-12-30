@@ -138,10 +138,18 @@ export function AdminOrders() {
 
   const handleStatusChange = async (order: OrderRow, newStatus: string) => {
     const label = STATUS_OPTIONS.find((s) => s.id === newStatus)?.label || newStatus;
+    const isRefund = newStatus === "remboursee";
+    const isStripeOrder = order.paymentMethod === "stripe";
     const ok = await confirmAction({
-      title: `Modifier la commande ${order.reference}`,
-      description: `Passer le statut vers « ${label} » ? Un e-mail sera envoyé au client et une copie à l'administrateur.`,
-      confirmLabel: "Confirmer",
+      title: isRefund
+        ? `Rembourser la commande ${order.reference}`
+        : `Modifier la commande ${order.reference}`,
+      description: isRefund
+        ? isStripeOrder
+          ? `Passer le statut vers « ${label} » déclenchera immédiatement le remboursement réel sur la carte bancaire du client via Stripe et enverra l'e-mail de confirmation.`
+          : `Passer le statut vers « ${label} » ? Pensez à effectuer le transfert Mobile Money / virement sous 24h maximum vers le client ; l'e-mail de confirmation sera envoyé.`
+        : `Passer le statut vers « ${label} » ? Un e-mail sera envoyé au client et une copie à l'administrateur.`,
+      confirmLabel: isRefund ? "Confirmer le remboursement" : "Confirmer",
     });
     if (!ok) return;
     try {
@@ -157,15 +165,18 @@ export function AdminOrders() {
       if (res.ok) {
         const json = await res.json().catch(() => ({}));
         await fetchOrders();
+        const refundNote = json.refundedViaStripe
+          ? ` Remboursement Stripe émis (${json.refundId}).`
+          : "";
         if (json.emailSent) {
           toast.success(
-            `Statut de ${order.reference} mis à jour. E-mail envoyé au client${
+            `Statut de ${order.reference} mis à jour.${refundNote} E-mail envoyé au client${
               json.adminEmailSent ? " et copie admin envoyée." : " (copie admin non confirmée)."
             }`
           );
         } else {
           toast.success(
-            `Statut de ${order.reference} mis à jour. E-mail client non envoyé${
+            `Statut de ${order.reference} mis à jour.${refundNote} E-mail client non envoyé${
               json.emailError ? ` : ${json.emailError}` : " (service e-mail à vérifier)."
             }`
           );

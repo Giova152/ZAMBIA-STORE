@@ -19,6 +19,7 @@ import { sendOrderStatusChangeEmails } from "@/lib/email";
 const ALLOWED_EVENTS = new Set([
   "payment_intent.succeeded",
   "payment_intent.payment_failed",
+  "charge.refunded",
 ]);
 
 function getStripe(): Stripe {
@@ -66,10 +67,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
-  const paymentIntent = event.data.object as Stripe.PaymentIntent;
-
   try {
     const store = await readStoreAsync();
+
+    if (event.type === "charge.refunded") {
+      const charge = event.data.object as Stripe.Charge;
+      const piId =
+        typeof charge.payment_intent === "string"
+          ? charge.payment_intent
+          : charge.payment_intent?.id;
+      if (!piId) {
+        return NextResponse.json({ received: true, matched: false });
+      }
+      const order = store.orders.find((o) => o.paymentRef === piId);
+      if (!order) {
+        return NextResponse.json({ received: true, matched: false });
+      }
+      const now = new Date().toISOString();
+      let changed = false;
+      if (order.status !== "remboursee") {
+        order.status = "remboursee";
+        changed = true;
+      }
+      if (changed) {
+        appendAuditLog(store, {
+          actorEmail: "webhook@stripe.com",
+          action: "stripe.webhook.charge.refunded",
+          entityType: "order",
+          entityId: order.reference,
+          details: `Webhook Stripe charge.refunded (${piId}) -> statut commande : remboursee`,
+        });
+        await writeStoreAsync(store);
+        await syncOrderToSupabase(order);
+        await sendOrderStatusChangeEmails(order, [store.settings.supportEmail]).catch((err) =>
+          console.error("[Stripe Webhook] Erreur envoi e-mail:", err)
+        );
+      }
+      return NextResponse.json({
+        received: true,
+        matched: true,
+        changed,
+        status: order.status,
+      });
+    }
+
+    const paymentIntent = event.data.object as Stripe.PaymentIntent;
     const order = store.orders.find(
       (o) => o.paymentRef === paymentIntent.id
     );
