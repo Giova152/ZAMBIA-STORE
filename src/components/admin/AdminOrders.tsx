@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, ExternalLink, Download, AlertCircle, MapPin, ChevronDown, ChevronUp } from "lucide-react";
+import { Search, ExternalLink, Download, AlertCircle, MapPin, ChevronDown, ChevronUp, Mail } from "lucide-react";
 import { formatPrice, formatDate } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
@@ -60,6 +60,7 @@ export function AdminOrders() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [resendingOrderId, setResendingOrderId] = useState<string | null>(null);
   const [emailConfig, setEmailConfig] = useState<{
     configured: boolean;
     missing: string[];
@@ -175,6 +176,36 @@ export function AdminOrders() {
       }
     } catch {
       toast.error("Erreur réseau.");
+    }
+  };
+
+  const handleResendAdminEmail = async (order: OrderRow) => {
+    setResendingOrderId(order.id);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "resend_admin_order_email",
+          orderId: order.id,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
+        toast.success(
+          `Alerte de ${order.reference} envoyée à ${(json.recipients || []).join(", ")}.`
+        );
+      } else {
+        toast.error(
+          (json.errors && json.errors[0]) ||
+            json.error ||
+            "Impossible de renvoyer l'e-mail admin."
+        );
+      }
+    } catch {
+      toast.error("Erreur réseau lors de l'envoi.");
+    } finally {
+      setResendingOrderId(null);
     }
   };
 
@@ -470,10 +501,23 @@ export function AdminOrders() {
                                   </li>
                                 ))}
                               </ul>
-                              <div className="pt-1 text-[11px] text-zinc-500 flex flex-wrap gap-x-4 gap-y-1">
-                                <span>Paiement : {o.paymentMethod}</span>
-                                {o.paymentRef && <span>Réf. {o.paymentRef}</span>}
-                                {o.promoCode && <span>Code promo : {o.promoCode}</span>}
+                              <div className="pt-1 text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                                  <span>Paiement : {o.paymentMethod}</span>
+                                  {o.paymentRef && <span>Réf. {o.paymentRef}</span>}
+                                  {o.promoCode && <span>Code promo : {o.promoCode}</span>}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={resendingOrderId === o.id}
+                                  onClick={() => handleResendAdminEmail(o)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:text-zinc-950 disabled:opacity-50"
+                                >
+                                  <Mail className="h-3 w-3" />
+                                  {resendingOrderId === o.id
+                                    ? "Envoi..."
+                                    : "Renvoyer l'alerte admin"}
+                                </button>
                               </div>
                             </div>
                           </div>

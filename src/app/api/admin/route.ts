@@ -9,6 +9,7 @@ import {
 } from "@/lib/store-server";
 import {
   getEmailConfigStatus,
+  sendAdminOrderNotificationEmail,
   sendEmailConfigurationTest,
   sendOrderStatusChangeEmails,
   sendSupportTicketEmail,
@@ -237,6 +238,10 @@ const AdminActionSchema = z.discriminatedUnion("action", [
       "remboursee",
     ]),
     internalNotes: z.string().max(1000).optional(),
+  }),
+  z.object({
+    action: z.literal("resend_admin_order_email"),
+    orderId: z.string().min(1),
   }),
   z.object({
     action: z.literal("reply_ticket"),
@@ -935,6 +940,31 @@ export async function POST(req: NextRequest) {
         });
         await writeStoreAsync(store);
         return NextResponse.json({ socialItem: item });
+      }
+
+      case "resend_admin_order_email": {
+        const order = store.orders.find((o) => o.id === input.orderId);
+        if (!order) {
+          return NextResponse.json({ error: "Commande introuvable." }, { status: 404 });
+        }
+        const report = await sendAdminOrderNotificationEmail(order, "new", [
+          store.settings.supportEmail,
+        ]);
+        appendAuditLog(store, {
+          actorEmail: actor.email,
+          action: "order.admin_email_resent",
+          entityType: "order",
+          entityId: order.reference,
+          details: report.ok
+            ? `Alerte commande renvoyée à ${report.recipients.join(", ")}`
+            : `Échec renvoi alerte : ${report.errors.join(" | ")}`,
+        });
+        await writeStoreAsync(store);
+        return NextResponse.json({
+          ok: report.ok,
+          recipients: report.recipients,
+          errors: report.errors,
+        });
       }
 
       case "send_test_email": {
