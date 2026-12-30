@@ -4,6 +4,7 @@ import {
   eurCentsToXof,
   getFeexPayConfig,
 } from "@/lib/feexpay";
+import { getStripeChargeCents } from "@/lib/format";
 
 export type PaymentVerificationFailureStatus =
   | "failed"
@@ -70,7 +71,8 @@ export async function verifyStripePayment(
           "Le paiement par carte n'est pas encore confirmé. Finalisez le paiement puis réessayez.",
       };
     }
-    if (intent.amount !== expectedAmountCents) {
+    const expectedChargeCents = getStripeChargeCents(expectedAmountCents);
+    if (intent.amount !== expectedChargeCents) {
       return {
         ok: false,
         status: "failed",

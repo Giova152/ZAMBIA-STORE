@@ -42,18 +42,22 @@ function StripeCardElement({
 }: StripeCardFormProps) {
   const stripe = useStripe();
   const elements = useElements();
+  const chargeCents = Math.max(50, Math.round(amountCents));
+  const minApplied = Math.round(amountCents) < 50;
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [intentAmountCents, setIntentAmountCents] = useState<number | null>(null);
   const [processing, setProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [clientSecretError, setClientSecretError] = useState("");
 
   const createPaymentIntent = useCallback(async () => {
     try {
+      setClientSecretError("");
       const res = await fetch("/api/payments/stripe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          amountCents,
+          amountCents: chargeCents,
           currency: currency || "eur",
           customerEmail: customerEmail?.trim() || undefined,
           metadata: { store: "zambia-store" },
@@ -68,16 +72,17 @@ function StripeCardElement({
       }
       const data = await res.json();
       setClientSecret(data.clientSecret ?? null);
+      setIntentAmountCents(chargeCents);
     } catch (err: any) {
       setClientSecretError(err.message || "Erreur réseau lors du paiement.");
     }
-  }, [amountCents, currency, customerEmail]);
+  }, [chargeCents, currency, customerEmail]);
 
   useEffect(() => {
-    if (!clientSecret && !clientSecretError) {
+    if ((!clientSecret || intentAmountCents !== chargeCents) && !clientSecretError) {
       createPaymentIntent();
     }
-  }, [createPaymentIntent, clientSecret, clientSecretError]);
+  }, [createPaymentIntent, clientSecret, intentAmountCents, chargeCents, clientSecretError]);
 
   const handlePay = async () => {
     if (!stripe || !elements || !clientSecret) return;
@@ -144,6 +149,11 @@ function StripeCardElement({
         <label className="mb-2 block text-xs font-bold text-zinc-800">
           Informations de carte bancaire
         </label>
+        {minApplied && (
+          <p className="mb-2 text-[11px] font-medium text-amber-800">
+            Minimum carte bancaire (Stripe) appliqué : 0,50 €
+          </p>
+        )}
         <div className="rounded-xl border border-zinc-300/90 bg-white px-3.5 py-3 transition focus-within:border-zinc-950 focus-within:ring-2 focus-within:ring-zinc-950/10">
           <CardElement
             options={{

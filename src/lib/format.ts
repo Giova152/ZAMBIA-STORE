@@ -7,6 +7,12 @@ const LOCALE_INTL: Record<Locale, string> = {
   pt: "pt-PT",
 };
 
+export const STRIPE_MIN_AMOUNT_CENTS = 50;
+
+export function getStripeChargeCents(amountCents: number): number {
+  return Math.max(STRIPE_MIN_AMOUNT_CENTS, Math.round(amountCents));
+}
+
 export function formatPrice(cents: number, locale: Locale = "fr"): string {
   return new Intl.NumberFormat(LOCALE_INTL[locale] || "fr-FR", {
     style: "currency",

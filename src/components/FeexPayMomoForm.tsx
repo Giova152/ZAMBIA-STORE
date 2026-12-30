@@ -103,6 +103,11 @@ export function FeexPayMomoForm({
     [countryOperators, operatorCode]
   );
 
+  const minApplied = useMemo(
+    () => Math.round(((amountCents / 100) * rateXof) / 5) * 5 < 100,
+    [amountCents, rateXof]
+  );
+
   const amountXof = useMemo(() => {
     const raw = (amountCents / 100) * rateXof;
     return Math.max(100, Math.round(raw / 5) * 5);
@@ -299,7 +304,13 @@ export function FeexPayMomoForm({
         </div>
         <div className="text-right">
           <p className="text-sm font-extrabold text-zinc-950">{formattedXof}</p>
-          <p className="text-[10px] text-zinc-500">1 € = {rateXof.toFixed(3)} FCFA</p>
+          <p className="text-[10px] text-zinc-500">
+            {minApplied
+              ? isFr
+                ? "Minimum Mobile Money : 100 FCFA"
+                : "Mobile Money minimum: 100 FCFA"
+              : `1 € = ${rateXof.toFixed(3)} FCFA`}
+          </p>
         </div>
       </div>
 

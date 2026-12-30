@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import Stripe from "stripe";
 import { validateStripeKeys, maskSecret } from "@/lib/security";
+import { getStripeChargeCents } from "@/lib/format";
 
 /**
  * Crée une Stripe PaymentIntent pour paiement par carte bancaire.
@@ -11,7 +12,7 @@ import { validateStripeKeys, maskSecret } from "@/lib/security";
  * - Logs masqués (jamais de clé secrète complète).
  */
 const schema = z.object({
-  amountCents: z.number().int().min(100),
+  amountCents: z.number().int().min(1),
   currency: z.string().default("eur"),
   customerEmail: z.string().email().optional(),
   metadata: z.record(z.string()).optional(),
@@ -65,10 +66,11 @@ export async function POST(req: NextRequest) {
     }
 
     const { amountCents, currency, customerEmail, metadata } = parsed.data;
+    const chargeCents = getStripeChargeCents(amountCents);
     const stripeClient = getStripe();
 
     const paymentIntent = await stripeClient.paymentIntents.create({
-      amount: amountCents,
+      amount: chargeCents,
       currency,
       automatic_payment_methods: { enabled: true },
       receipt_email: customerEmail,

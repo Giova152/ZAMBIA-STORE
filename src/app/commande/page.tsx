@@ -535,7 +535,7 @@ function CheckoutContent() {
                 }}
                 onError={(msg) => setError(msg)}
                 disabled={Boolean(processingStep)}
-                label={formatPrice(totalCents, locale)}
+                label={formatPrice(Math.max(50, totalCents), locale)}
               />
             )}
 

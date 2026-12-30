@@ -17,7 +17,7 @@ const OPERATOR_CODES = FEEXPAY_OPERATORS.map((o) => o.code) as [
 ];
 
 const InitFeexPaySchema = z.object({
-  amountCents: z.number().int().min(100),
+  amountCents: z.number().int().min(1),
   operator: z.enum(OPERATOR_CODES),
   phoneNumber: z.string().min(8, "Numéro Mobile Money invalide").max(24),
   customerName: z.string().min(2).max(120),
