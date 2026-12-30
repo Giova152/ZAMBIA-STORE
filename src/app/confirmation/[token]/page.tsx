@@ -18,6 +18,15 @@ import {
 } from "@/lib/format";
 import { Locale, Order } from "@/types/store";
 
+function escapeInvoiceHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getPaymentMethodLabel(method: Order["paymentMethod"], locale: Locale): string {
   const isFr = locale === "fr";
   switch (method) {
@@ -32,6 +41,142 @@ function getPaymentMethodLabel(method: Order["paymentMethod"], locale: Locale): 
     default:
       return isFr ? "Carte bancaire" : "Card";
   }
+}
+
+function buildInvoiceHtml(
+  order: Order,
+  storeName: string,
+  locale: Locale
+): string {
+  const payLabel = getPaymentMethodLabel(order.paymentMethod, locale);
+  const rowsHtml = order.items
+    .map(
+      (i) => `
+      <tr>
+        <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;">
+          <strong style="color:#0a0a0b;">${escapeInvoiceHtml(i.productTitle)}</strong><br/>
+          <span style="font-size:12px;color:#71717a;">${escapeInvoiceHtml(i.size)} · ${escapeInvoiceHtml(
+            i.colorName
+          )} · ${escapeInvoiceHtml(i.material)}${
+            i.customPrintText
+              ? ` · Personnalisation : &laquo; ${escapeInvoiceHtml(i.customPrintText)} &raquo;`
+              : ""
+          }</span>
+        </td>
+        <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;text-align:center;">${
+          i.quantity
+        }</td>
+        <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;text-align:right;font-weight:700;">${(
+          (i.unitPriceCents * i.quantity) /
+          100
+        ).toFixed(2)} €</td>
+      </tr>`
+    )
+    .join("");
+
+  return `<!doctype html>
+<html lang="${escapeInvoiceHtml(locale)}">
+<head>
+  <meta charset="utf-8" />
+  <title>Facture ${escapeInvoiceHtml(order.reference)} — ${escapeInvoiceHtml(storeName)}</title>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: #f6f3ee; padding: 28px 16px; color: #0a0a0b; }
+    .invoice-card { max-width: 720px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e4e4e7; overflow: hidden; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .invoice-card { border: none; border-radius: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-card">
+    <div style="background:#0a0a0b;color:#ffffff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:19px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;">${escapeInvoiceHtml(
+          storeName
+        )}</div>
+        <div style="font-size:12px;color:#a1a1aa;margin-top:4px;">Facture / Reçu officiel</div>
+      </div>
+      <div style="text-align:right;font-size:12px;">
+        <div style="font-weight:700;font-size:14px;">${escapeInvoiceHtml(order.reference)}</div>
+        <div style="color:#a1a1aa;margin-top:2px;">${escapeInvoiceHtml(
+          formatDate(order.createdAt, locale)
+        )}</div>
+      </div>
+    </div>
+    <div style="padding:28px;">
+      <div style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px;font-size:13px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Client</div>
+          <div style="font-weight:700;margin-top:4px;">${escapeInvoiceHtml(order.customerName)}</div>
+          <div style="color:#52525b;">${escapeInvoiceHtml(order.customerEmail)}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Livraison</div>
+          <div style="margin-top:4px;color:#27272a;">${escapeInvoiceHtml(
+            order.shippingAddress.line1
+          )}${
+            order.shippingAddress.line2
+              ? `, ${escapeInvoiceHtml(order.shippingAddress.line2)}`
+              : ""
+          }<br/>${escapeInvoiceHtml(order.shippingAddress.postalCode)} ${escapeInvoiceHtml(
+            order.shippingAddress.city
+          )}, ${escapeInvoiceHtml(order.shippingAddress.country)}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Paiement</div>
+          <div style="font-weight:700;margin-top:4px;">${escapeInvoiceHtml(payLabel)}</div>
+          <div style="font-family:monospace;font-size:11px;color:#52525b;">Réf. ${escapeInvoiceHtml(
+            order.paymentRef || order.reference
+          )}</div>
+          <div style="font-size:11px;color:#047857;font-weight:600;margin-top:2px;">${escapeInvoiceHtml(
+            getOrderStatusLabel(order.status, locale)
+          )}</div>
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="border-bottom:2px solid #0a0a0b;text-align:left;font-size:11px;text-transform:uppercase;color:#71717a;">
+            <th style="padding:10px;">Article</th>
+            <th style="padding:10px;text-align:center;">Qté</th>
+            <th style="padding:10px;text-align:right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div style="margin-top:22px;margin-left:auto;max-width:270px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sous-total</span><span>${(
+          order.subtotalCents / 100
+        ).toFixed(2)} €</span></div>
+        ${
+          order.discountCents > 0
+            ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#047857;"><span>Réduction${
+                order.promoCode ? ` (${escapeInvoiceHtml(order.promoCode)})` : ""
+              }</span><span>-${(order.discountCents / 100).toFixed(2)} €</span></div>`
+            : ""
+        }
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Livraison</span><span>${
+          order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
+        }</span></div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:2px solid #0a0a0b;font-size:16px;font-weight:800;"><span>Total TTC</span><span>${(
+          order.totalCents / 100
+        ).toFixed(2)} €</span></div>
+      </div>
+      <div class="no-print" style="margin-top:24px;text-align:right;">
+        <button onclick="window.print()" style="background:#0a0a0b;color:#ffffff;border:none;border-radius:999px;padding:10px 18px;font-size:12px;font-weight:700;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
+      </div>
+    </div>
+    <div style="background:#fafafa;border-top:1px solid #f4f4f5;padding:16px 28px;font-size:11px;color:#71717a;">
+      ${escapeInvoiceHtml(
+        storeName
+      )} — Merci pour votre confiance. Aucune donnée bancaire n'est stockée.
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 export default function ConfirmationPage() {
@@ -58,105 +203,7 @@ export default function ConfirmationPage() {
 
   const handleDownloadReceipt = () => {
     if (!order) return;
-    const payLabel = getPaymentMethodLabel(order.paymentMethod, locale);
-    const rowsHtml = order.items
-      .map(
-        (i) => `
-        <tr>
-          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;">
-            <strong>${i.productTitle}</strong><br/>
-            <span style="font-size:12px;color:#71717a;">${i.size} · ${i.colorName} · ${i.material}${
-              i.customPrintText ? ` · Personnalisation : "${i.customPrintText}"` : ""
-            }</span>
-          </td>
-          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;text-align:center;">${i.quantity}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #e4e4e7;text-align:right;font-weight:700;">${(
-            (i.unitPriceCents * i.quantity) /
-            100
-          ).toFixed(2)} €</td>
-        </tr>`
-      )
-      .join("");
-
-    const html = `<!doctype html>
-<html lang="${locale}">
-<head>
-  <meta charset="utf-8" />
-  <title>Facture ${order.reference} — ${settings.storeName}</title>
-</head>
-<body style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#f6f3ee;padding:32px 16px;color:#0a0a0b;">
-  <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e4e4e7;overflow:hidden;">
-    <div style="background:#0a0a0b;color:#ffffff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;">
-      <div>
-        <div style="font-size:18px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;">${settings.storeName}</div>
-        <div style="font-size:12px;color:#a1a1aa;margin-top:4px;">Facture / Reçu officiel</div>
-      </div>
-      <div style="text-align:right;font-size:12px;">
-        <div style="font-weight:700;">${order.reference}</div>
-        <div style="color:#a1a1aa;">${formatDate(order.createdAt, locale)}</div>
-      </div>
-    </div>
-    <div style="padding:28px;">
-      <div style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px;font-size:13px;">
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Client</div>
-          <div style="font-weight:700;margin-top:4px;">${order.customerName}</div>
-          <div style="color:#52525b;">${order.customerEmail}</div>
-        </div>
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Livraison</div>
-          <div style="margin-top:4px;color:#27272a;">${order.shippingAddress.line1}${
-            order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ""
-          }<br/>${order.shippingAddress.postalCode} ${order.shippingAddress.city}, ${
-            order.shippingAddress.country
-          }</div>
-        </div>
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#71717a;">Paiement</div>
-          <div style="font-weight:700;margin-top:4px;">${payLabel}</div>
-          <div style="font-family:monospace;font-size:11px;color:#52525b;">Réf. ${order.paymentRef}</div>
-          <div style="font-size:11px;color:#047857;font-weight:600;margin-top:2px;">${getOrderStatusLabel(
-            order.status,
-            locale
-          )}</div>
-        </div>
-      </div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
-        <thead>
-          <tr style="border-bottom:2px solid #0a0a0b;text-align:left;font-size:11px;text-transform:uppercase;color:#71717a;">
-            <th style="padding:8px;">Article</th>
-            <th style="padding:8px;text-align:center;">Qté</th>
-            <th style="padding:8px;text-align:right;">Total</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-      <div style="margin-top:20px;margin-left:auto;max-width:260px;font-size:13px;">
-        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sous-total</span><span>${(
-          order.subtotalCents / 100
-        ).toFixed(2)} €</span></div>
-        ${
-          order.discountCents > 0
-            ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#047857;"><span>Réduction</span><span>-${(
-                order.discountCents / 100
-              ).toFixed(2)} €</span></div>`
-            : ""
-        }
-        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Livraison</span><span>${
-          order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
-        }</span></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:2px solid #0a0a0b;font-size:16px;font-weight:800;"><span>Total TTC</span><span>${(
-          order.totalCents / 100
-        ).toFixed(2)} €</span></div>
-      </div>
-    </div>
-    <div style="background:#fafafa;border-top:1px solid #f4f4f5;padding:16px 28px;font-size:11px;color:#71717a;">
-      ${settings.storeName} — Merci pour votre confiance. Aucune donnée bancaire n'est stockée.
-    </div>
-  </div>
-</body>
-</html>`;
-
+    const html = buildInvoiceHtml(order, settings.storeName, locale);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -164,6 +211,37 @@ export default function ConfirmationPage() {
     a.download = `Facture-${settings.storeName.replace(/\s+/g, "-")}-${order.reference}.html`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handlePrintReceipt = () => {
+    if (!order) return;
+    const html = buildInvoiceHtml(order, settings.storeName, locale);
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.setAttribute("aria-hidden", "true");
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        iframe.remove();
+      }, 1500);
+    }, 120);
   };
 
   if (loading) {
@@ -216,7 +294,7 @@ export default function ConfirmationPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrintReceipt}
               className="btn-secondary py-2 text-xs"
             >
               <Printer className="h-3.5 w-3.5" />
