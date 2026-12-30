@@ -353,6 +353,9 @@ export function AdminAudit() {
                     <option value="catalog_manager">
                       Gestionnaire catalogue (Produits, couleurs, stocks, avis)
                     </option>
+                    <option value="order_manager">
+                      Gestionnaire commandes &amp; SAV (Expédition, suivi, tickets)
+                    </option>
                     <option value="content_manager">
                       Gestionnaire de contenu (Blog &amp; Réseaux sociaux)
                     </option>
@@ -432,7 +435,9 @@ export function AdminAudit() {
                         ? "bg-emerald-50 text-emerald-700"
                         : member.role === "catalog_manager"
                           ? "bg-copper-100 text-copper-700"
-                          : "bg-zinc-100 text-zinc-700"
+                          : member.role === "order_manager"
+                            ? "bg-blue-50 text-blue-700"
+                            : "bg-zinc-100 text-zinc-700"
                     }`}
                   >
                     {STAFF_ROLE_SHORT_LABELS[member.role]}

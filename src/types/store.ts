@@ -1,6 +1,6 @@
 export type Locale = "fr" | "en" | "es" | "pt";
 
-export type StaffRole = "admin" | "catalog_manager" | "content_manager";
+export type StaffRole = "admin" | "catalog_manager" | "content_manager" | "order_manager";
 
 export type UserRole = "client" | StaffRole;
 

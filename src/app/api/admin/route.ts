@@ -46,7 +46,7 @@ function checkRole(req: NextRequest, allowed: readonly StaffRole[]) {
 }
 
 export async function GET(req: NextRequest) {
-  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager"]);
+  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager", "order_manager"]);
   if (!actor) {
     return NextResponse.json(
       { error: "Accès refusé. Connectez-vous avec un compte back-office autorisé." },
@@ -110,6 +110,16 @@ export async function GET(req: NextRequest) {
       colors: store.colors,
       reviews: store.reviews || [],
       lowStockVariants: lowStockVariants.slice(0, 30),
+    });
+  }
+
+  // Rôle Gestionnaire commandes & SAV : commandes + tickets SAV uniquement.
+  if (actor.role === "order_manager") {
+    return NextResponse.json({
+      runtime: getRuntimeModeInfo(),
+      role: actor.role,
+      orders: store.orders,
+      tickets: store.tickets,
     });
   }
 
@@ -280,7 +290,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     fullName: z.string().min(2, "Nom requis").max(100),
     email: z.string().email("E-mail invalide"),
     password: z.string().min(8, "8 caractères minimum").max(128),
-    role: z.enum(["admin", "catalog_manager", "content_manager"]),
+    role: z.enum(["admin", "catalog_manager", "content_manager", "order_manager"]),
   }),
   z.object({
     action: z.literal("toggle_staff"),
@@ -372,7 +382,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
-  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager"]);
+  const actor = checkRole(req, ["admin", "catalog_manager", "content_manager", "order_manager"]);
   if (!actor) {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   }
@@ -394,7 +404,9 @@ export async function POST(req: NextRequest) {
           ? "Gestionnaire de contenu"
           : actor.role === "catalog_manager"
             ? "Gestionnaire catalogue"
-            : "votre rôle";
+            : actor.role === "order_manager"
+              ? "Gestionnaire commandes & SAV"
+              : "votre rôle";
       return NextResponse.json(
         { error: `Votre rôle ${roleLabel} ne permet pas cette action.` },
         { status: 403 }
@@ -633,6 +645,13 @@ export async function POST(req: NextRequest) {
         if (!order) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
         const prev = order.status;
         const nextStatus = input.status as OrderStatus;
+
+        if (nextStatus === "remboursee" && actor.role !== "admin") {
+          return NextResponse.json(
+            { error: "Seul un administrateur peut déclencher un remboursement." },
+            { status: 403 }
+          );
+        }
 
         let refundId: string | undefined;
         let refundedViaStripe = false;
