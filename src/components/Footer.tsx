@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
 import { useCurrentYear } from "@/lib/year";
@@ -20,9 +21,14 @@ import {
 } from "@/components/SocialIcons";
 
 export function Footer() {
+  const pathname = usePathname();
   const { locale, settings } = useStore();
   const year = useCurrentYear();
   const t = getDict(locale);
+
+  if (pathname?.startsWith("/zsadmin")) {
+    return null;
+  }
 
   const socials = [
     { href: settings.socialInstagram, label: "Instagram", icon: InstagramIcon },
