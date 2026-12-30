@@ -631,10 +631,13 @@ export async function sendOrderStatusUpdateEmail(
 
 export async function sendOrderStatusChangeEmails(
   order: Order,
-  adminEmails?: string | string[]
+  adminEmails?: string | string[],
+  options?: { notifyAdmin?: boolean }
 ): Promise<OrderEmailReport> {
   const customer = await sendOrderStatusUpdateEmail(order);
-  const admin = await sendAdminOrderNotificationEmail(order, "status", adminEmails);
+  const admin = options?.notifyAdmin
+    ? await sendAdminOrderNotificationEmail(order, "status", adminEmails)
+    : { ok: false, recipients: [], errors: [] };
   return { customer, admin };
 }
 

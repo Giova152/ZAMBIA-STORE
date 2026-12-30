@@ -146,9 +146,9 @@ export function AdminOrders() {
         : `Modifier la commande ${order.reference}`,
       description: isRefund
         ? isStripeOrder
-          ? `Passer le statut vers « ${label} » déclenchera immédiatement le remboursement réel sur la carte bancaire du client via Stripe et enverra l'e-mail de confirmation.`
-          : `Passer le statut vers « ${label} » ? Pensez à effectuer le transfert Mobile Money / virement sous 24h maximum vers le client ; l'e-mail de confirmation sera envoyé.`
-        : `Passer le statut vers « ${label} » ? Un e-mail sera envoyé au client et une copie à l'administrateur.`,
+          ? `Passer le statut vers « ${label} » déclenchera immédiatement le remboursement réel sur la carte bancaire du client via Stripe et enverra l'e-mail de confirmation au client.`
+          : `Passer le statut vers « ${label} » ? Pensez à effectuer le transfert Mobile Money / virement sous 24h maximum vers le client ; l'e-mail de confirmation sera envoyé au client.`
+        : `Passer le statut vers « ${label} » ? Un e-mail de suivi sera envoyé au client.`,
       confirmLabel: isRefund ? "Confirmer le remboursement" : "Confirmer",
     });
     if (!ok) return;
@@ -170,9 +170,7 @@ export function AdminOrders() {
           : "";
         if (json.emailSent) {
           toast.success(
-            `Statut de ${order.reference} mis à jour.${refundNote} E-mail envoyé au client${
-              json.adminEmailSent ? " et copie admin envoyée." : " (copie admin non confirmée)."
-            }`
+            `Statut de ${order.reference} mis à jour.${refundNote} E-mail envoyé au client.`
           );
         } else {
           toast.success(

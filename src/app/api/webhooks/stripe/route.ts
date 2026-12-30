@@ -185,7 +185,9 @@ export async function POST(req: NextRequest) {
       });
       await writeStoreAsync(store);
       await syncOrderToSupabase(order);
-      await sendOrderStatusChangeEmails(order, [store.settings.supportEmail]).catch((err) =>
+      await sendOrderStatusChangeEmails(order, [store.settings.supportEmail], {
+        notifyAdmin: order.status === "payee",
+      }).catch((err) =>
         console.error("[Stripe Webhook] Erreur envoi e-mail:", err)
       );
     }
