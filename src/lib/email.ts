@@ -604,6 +604,15 @@ export async function sendOrderStatusUpdateEmail(
           statusLabel
         )}</p>
         <p>${escapeHtml(buildCustomerTrackingMessage(order.status))}</p>
+        ${
+          order.status === "livree"
+            ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8f5;border:1px solid #e7e0d3;">
+                <p style="margin:0 0 8px 0;font-weight:700;color:#0a0a0b;">Votre avis compte pour l'atelier</p>
+                <p style="margin:0 0 12px 0;font-size:13px;color:#3f3f46;">Partagez votre retour sur la coupe, le grammage et la finition directement sur la fiche produit en tant qu'acheteur vérifié.</p>
+                <a href="${siteUrl}/catalogue" style="display:inline-block;border:1px solid #0a0a0b;color:#0a0a0b;padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:700;font-size:12px;">Donner mon avis</a>
+              </div>`
+            : ""
+        }
         <p style="margin-top:18px;">
           <a href="${trackingUrl}" style="display:inline-block;background:#0a0a0b;color:#ffffff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">Consulter le suivi</a>
         </p>
