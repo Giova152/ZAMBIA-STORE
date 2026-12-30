@@ -86,7 +86,7 @@ export function CelebrationCard({ order, locale, className = "" }: CelebrationCa
 
   return (
     <section
-      className={`relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br ${theme.gradient} p-6 text-white shadow-[0_28px_70px_-32px_rgba(9,9,11,0.65)] sm:p-9 ${className}`}
+      className={`relative isolate overflow-hidden rounded-[28px] bg-zinc-950 bg-gradient-to-br ${theme.gradient} p-6 text-white shadow-[0_28px_70px_-32px_rgba(9,9,11,0.65)] sm:p-9 ${className}`}
       aria-labelledby="celebration-card-title"
     >
       {/* Halos & texture décoratifs */}
