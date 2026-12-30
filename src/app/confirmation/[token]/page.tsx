@@ -201,16 +201,188 @@ export default function ConfirmationPage() {
     if (token) load();
   }, [token]);
 
-  const handleDownloadReceipt = () => {
+  const handleDownloadReceipt = async () => {
     if (!order) return;
-    const html = buildInvoiceHtml(order, settings.storeName, locale);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Facture-${settings.storeName.replace(/\s+/g, "-")}-${order.reference}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 16;
+    const contentWidth = pageWidth - margin * 2;
+    const payLabel = getPaymentMethodLabel(order.paymentMethod, locale);
+
+    // En-tête noir ZAMBIA STORE
+    doc.setFillColor(10, 10, 11);
+    doc.rect(0, 0, pageWidth, 34, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text(settings.storeName.toUpperCase(), margin, 16);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(180, 180, 186);
+    doc.text("Facture / Reçu officiel", margin, 23);
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text(order.reference, pageWidth - margin, 16, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(180, 180, 186);
+    doc.text(formatDate(order.createdAt, locale), pageWidth - margin, 23, { align: "right" });
+
+    // Informations Client / Livraison / Paiement
+    let y = 46;
+    const colW = contentWidth / 3;
+
+    const drawColTitle = (title: string, x: number) => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(113, 113, 122);
+      doc.text(title, x, y);
+    };
+
+    drawColTitle("CLIENT", margin);
+    drawColTitle("LIVRAISON", margin + colW);
+    drawColTitle("PAIEMENT", margin + colW * 2);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(10, 10, 11);
+    doc.text(order.customerName, margin, y + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(82, 82, 91);
+    doc.text(order.customerEmail, margin, y + 11);
+    if (order.customerPhone) {
+      doc.text(order.customerPhone, margin, y + 16);
+    }
+
+    const shipLines = [
+      order.shippingAddress.line1,
+      order.shippingAddress.line2 || "",
+      `${order.shippingAddress.postalCode} ${order.shippingAddress.city}`,
+      order.shippingAddress.country,
+    ].filter(Boolean);
+    doc.setTextColor(39, 39, 42);
+    doc.text(shipLines, margin + colW, y + 6);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(10, 10, 11);
+    doc.text(payLabel, margin + colW * 2, y + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(82, 82, 91);
+    const refLines = doc.splitTextToSize(`Réf. ${order.paymentRef || order.reference}`, colW - 2);
+    doc.text(refLines, margin + colW * 2, y + 11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(4, 120, 87);
+    doc.text(
+      getOrderStatusLabel(order.status, locale),
+      margin + colW * 2,
+      y + 11 + refLines.length * 4.5
+    );
+
+    // Tableau des articles
+    y += 32;
+    doc.setDrawColor(10, 10, 11);
+    doc.setLineWidth(0.5);
+    doc.line(margin, y, pageWidth - margin, y);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(113, 113, 122);
+    doc.text("ARTICLE", margin, y + 6);
+    doc.text("QTÉ", pageWidth - margin - 34, y + 6, { align: "center" });
+    doc.text("TOTAL", pageWidth - margin, y + 6, { align: "right" });
+
+    y += 9;
+    doc.setDrawColor(228, 228, 231);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pageWidth - margin, y);
+
+    for (const item of order.items) {
+      y += 6;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(10, 10, 11);
+      doc.text(item.productTitle, margin, y);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.text(String(item.quantity), pageWidth - margin - 34, y, { align: "center" });
+      doc.setFont("helvetica", "bold");
+      doc.text(
+        `${((item.unitPriceCents * item.quantity) / 100).toFixed(2)} €`,
+        pageWidth - margin,
+        y,
+        { align: "right" }
+      );
+
+      const optsText = `${item.size} · ${item.colorName} · ${item.material}${
+        item.customPrintText ? ` · Personnalisation : "${item.customPrintText}"` : ""
+      }`;
+      const wrappedOpts = doc.splitTextToSize(optsText, contentWidth - 52);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(113, 113, 122);
+      doc.text(wrappedOpts, margin, y + 4.5);
+
+      y += 4.5 + wrappedOpts.length * 4;
+      doc.setDrawColor(244, 244, 245);
+      doc.line(margin, y, pageWidth - margin, y);
+    }
+
+    // Totaux
+    y += 10;
+    const labelX = pageWidth - margin - 62;
+    const valX = pageWidth - margin;
+
+    const drawTotalRow = (label: string, value: string, bold = false, green = false) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(bold ? 11 : 9.5);
+      if (green) doc.setTextColor(4, 120, 87);
+      else if (bold) doc.setTextColor(10, 10, 11);
+      else doc.setTextColor(82, 82, 91);
+      doc.text(label, labelX, y);
+      doc.text(value, valX, y, { align: "right" });
+      y += bold ? 8 : 6;
+    };
+
+    drawTotalRow("Sous-total", `${(order.subtotalCents / 100).toFixed(2)} €`);
+    if (order.discountCents > 0) {
+      drawTotalRow(
+        `Réduction${order.promoCode ? ` (${order.promoCode})` : ""}`,
+        `-${(order.discountCents / 100).toFixed(2)} €`,
+        false,
+        true
+      );
+    }
+    drawTotalRow(
+      "Livraison",
+      order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
+    );
+
+    doc.setDrawColor(10, 10, 11);
+    doc.setLineWidth(0.5);
+    doc.line(labelX, y - 2, valX, y - 2);
+    y += 4;
+    drawTotalRow("Total TTC", `${(order.totalCents / 100).toFixed(2)} €`, true);
+
+    // Pied de page
+    const footerY = doc.internal.pageSize.getHeight() - 16;
+    doc.setDrawColor(228, 228, 231);
+    doc.setLineWidth(0.3);
+    doc.line(margin, footerY - 6, pageWidth - margin, footerY - 6);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(113, 113, 122);
+    doc.text(
+      `${settings.storeName} — Merci pour votre confiance. Aucune donnée bancaire n'est stockée.`,
+      margin,
+      footerY
+    );
+
+    doc.save(`Facture-${settings.storeName.replace(/\s+/g, "-")}-${order.reference}.pdf`);
   };
 
   const handlePrintReceipt = () => {
