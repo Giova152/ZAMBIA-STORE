@@ -203,6 +203,20 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
 
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const PLACEHOLDER_ADMIN_EMAILS = new Set([
+  "sav@zambia-store.com",
+  "admin@zambia-store.com",
+  "contenu@zambia-store.com",
+  "client@zambia-store.com",
+]);
+
+function isDeliverableAdminEmail(email: string): boolean {
+  if (!email || !SIMPLE_EMAIL_RE.test(email)) return false;
+  if (PLACEHOLDER_ADMIN_EMAILS.has(email)) return false;
+  if (email.endsWith("@zambia-store.demo")) return false;
+  return true;
+}
+
 export interface AdminEmailReport {
   ok: boolean;
   recipients: string[];
@@ -230,7 +244,7 @@ export function getAdminNotificationRecipients(
   const unique = new Set<string>();
   for (const candidate of candidates) {
     const email = candidate.trim().toLowerCase();
-    if (email && SIMPLE_EMAIL_RE.test(email)) {
+    if (isDeliverableAdminEmail(email)) {
       unique.add(email);
     }
   }
