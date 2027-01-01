@@ -83,7 +83,33 @@ Consultez [.env.example](.env.example) pour la liste complète :
 | **Supabase** | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_DATA_MODE=supabase` | Base PostgreSQL, Auth clients, Favoris & Storage photos |
 | **Stripe** | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiements par carte bancaire |
 | **FeexPay (MoMo)** | `FEEXPAY_API_KEY`, `FEEXPAY_SHOP_ID`, `FEEXPAY_MODE`, `FEEXPAY_WEBHOOK_SECRET`, `FEEXPAY_EUR_TO_XOF` | Paiements Mobile Money Afrique de l'Ouest & Centrale (XOF) |
-| **E-mails (Resend)** | `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations client, alertes admin (`ADMIN_EMAIL` + e-mail support) sur nouvelle vente / livraison / annulation, suivi, SAV & relances panier |
+| **E-mails (Gmail SMTP / Resend)** | `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_SITE_URL` | Confirmations client, facture, suivi, SAV, réinitialisation mot de passe, relances panier & alertes admin sur nouvelle vente |
+
+---
+
+## État des intégrations (Réalisé vs Services externes)
+
+### Fonctionnalités 100 % réalisées et opérationnelles
+- **Boutique & Personnalisation** : catalogue dès 1 €, coupes, tailles (`XS` à `4XL`), matières, nomenclature couleurs avec workflow de validation, flocage/écusson, rendu 3D WebGL, vidéo animée `.webm` et lecteur musical 3 pistes.
+- **Paiements & Remboursements** : **Stripe** (carte bancaire, min 0,50 €, remboursement réel en 1 clic depuis `/zsadmin` + webhook `charge.refunded`) et **FeexPay Live** (Mobile Money XOF, min 100 FCFA, webhook HMAC-SHA256).
+- **Comptes clients, Suivi, SAV & Facturation** : authentification via proxy `/api/auth/customer`, favoris hybrides, suivi `/suivi` temps réel, SAV `/sav` avec pièces jointes, **facture PDF A4 (`jsPDF`)**, carte de félicitations adaptée à l'étude de consommation.
+- **Back-office `/zsadmin` & Sécurité** : 4 rôles cloisonnés (`admin`, `order_manager`, `catalog_manager`, `content_manager`), CSRF cross-origin, CSP/HSTS/COOP, rate limiting, vérification *magic bytes* des images, sessions `HttpOnly` HMAC-SHA256 et RLS Supabase.
+
+### Fonctionnalités nécessitant un service externe complémentaire
+- **Remboursement Mobile Money (FeexPay)** : les opérateurs Mobile Money ne permettent pas de remboursement automatique par simple API publique ; le transfert retour s'effectue manuellement vers le numéro client (affiché dans `/zsadmin`) sous 24h avant de passer le statut à *Remboursée*.
+- **Publication automatisée sur les réseaux sociaux** : la file de publication et l'envoi webhook (`SOCIAL_PUBLISH_WEBHOOK_URL`) sont prêts dans `/zsadmin`, mais la publication directe sans intervention vers Facebook/Instagram/WhatsApp nécessite de brancher un connecteur externe (Make, Zapier ou Meta Graph API).
+- **E-mailing à très fort volume / domaine personnalisé** : Gmail SMTP assure l'envoi en production ; au-delà de plusieurs centaines d'e-mails/jour ou avec un domaine propre, il suffit de renseigner `RESEND_API_KEY` + domaine vérifié.
+- **Génération vidéo IA cloud** *(optionnel)* : l'export vidéo `.webm` fonctionne nativement dans le navigateur ; un service tiers (`VIDEO_PROVIDER_API_KEY`) peut être branché en complément.
+
+---
+
+## Difficultés techniques rencontrées & Choix de conception
+
+1. **Timeouts réseau (`ERR_TIMED_OUT`) depuis certains FAI vers `*.supabase.co`** : mise en place d'un proxy d'authentification même-origine (`POST /api/auth/customer`) avec client serveur et gestion de session résiliente dans `StoreContext`.
+2. **Filtrage Gmail sur l'auto-envoi admin & rebonds d'adresses fictives** : routage `+zambia` pour garantir l'arrivée des alertes de nouvelles ventes en Boîte de réception et filtrage automatique des adresses par défaut `@zambia-store.com/demo`.
+3. **Planchers techniques distincts par passerelle avec codes promo jusqu'à -98 %** : application automatique et transparente côté client/serveur du minimum **0,50 €** sur Stripe et **100 FCFA** sur FeexPay (`1 € = 655,957 FCFA`).
+4. **Facture PDF fiable sur mobile et desktop** : remplacement de l'export HTML / capture écran par une génération PDF A4 native à la demande via `jsPDF` (chargé uniquement au clic pour préserver le bundle initial).
+5. **Performance & Bundle** : compression des visuels locaux (`public/images/`), cache Edge `s-maxage=30` sur `/api/store` et hydratation instantanée via `sessionStorage`.
 
 ---
 
@@ -91,4 +117,4 @@ Consultez [.env.example](.env.example) pour la liste complète :
 
 - `npm run typecheck` — Vérification TypeScript stricte
 - `npm test` — Tests unitaires (sécurité, schéma Supabase, règles de prix/livraison, garde-fous paiement & confidentialité)
-- `npm run build` — Build de production Next.js (30 routes + Middleware)
+- `npm run build` — Build de production Next.js (32 routes + Middleware)
