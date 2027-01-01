@@ -43,6 +43,10 @@ export function Navbar() {
     setMobileOpen(false);
   }, [pathname]);
 
+  if (pathname?.startsWith("/zsadmin")) {
+    return null;
+  }
+
   const navLinks = [
     { href: "/catalogue", label: t.nav.catalog, icon: Shirt },
     { href: "/catalogue?category=oversize", label: t.nav.oversize, icon: ShoppingBag },
