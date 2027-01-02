@@ -40,17 +40,17 @@ export function CartDrawer() {
       {/* Drawer Panel */}
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-copper-500/10 px-5 py-4">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="h-5 w-5 text-zinc-950" />
-            <h2 className="font-display text-lg font-bold uppercase tracking-tight text-zinc-950">
-              {locale === "fr" ? "Votre Panier" : "Your Cart"} ({cartCount})
+            <ShoppingBag className="h-5 w-5 text-copper-600" />
+            <h2 className="font-display text-lg font-bold tracking-tight text-zinc-950">
+              {locale === "fr" ? "Votre panier" : "Your cart"} ({cartCount})
             </h2>
           </div>
           <button
             type="button"
             onClick={() => setCartDrawerOpen(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FDF3EC] text-zinc-700 transition hover:bg-copper-500/15"
             aria-label="Fermer le panier"
           >
             <X className="h-4 w-4" />
@@ -58,7 +58,7 @@ export function CartDrawer() {
         </div>
 
         {/* Free shipping progress bar */}
-        <div className="border-b border-zinc-200 bg-zinc-50 px-5 py-3">
+        <div className="border-b border-copper-500/10 bg-[#FFF9F5] px-5 py-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
             <Truck className="h-4 w-4 shrink-0 text-emeraldBrand-700" />
             {remainingCents === 0 ? (
@@ -176,7 +176,7 @@ export function CartDrawer() {
 
         {/* Footer */}
         {cart.length > 0 && (
-          <div className="border-t border-zinc-200 bg-zinc-50 p-5 space-y-3">
+          <div className="space-y-3 border-t border-copper-500/10 bg-[#FFF9F5] p-5">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-zinc-600">
                 {locale === "fr" ? "Sous-total" : "Subtotal"}

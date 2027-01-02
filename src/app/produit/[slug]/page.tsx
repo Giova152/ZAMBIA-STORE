@@ -625,7 +625,9 @@ export default function ProductDetailPage() {
                       : "border-transparent bg-zinc-200/60 text-zinc-600"
                   }`}
                 >
-                  {locale === "fr" ? "Flocage Dos (+5,00 €)" : "Back Print (+€5.00)"}
+                  {locale === "fr"
+                    ? `Flocage Dos (+${formatPrice(500, locale)})`
+                    : `Back Print (+${formatPrice(500, locale)})`}
                 </button>
               </div>
 
@@ -676,13 +678,15 @@ export default function ProductDetailPage() {
                       setBadgeEnabled(e.target.checked);
                       if (e.target.checked) setActiveSlide("front");
                     }}
-                    className="h-4 w-4 shrink-0 accent-zinc-950"
+                    className="h-4 w-4 shrink-0 accent-copper-600"
                   />
                   <span className="font-bold leading-snug text-zinc-900">
                     {locale === "fr" ? "Ajouter l'écusson brodé ZAMBIA" : "Add embroidered ZAMBIA patch"}
                   </span>
                 </div>
-                <span className="shrink-0 pl-2 font-extrabold text-copper-700">+3,00 €</span>
+                <span className="shrink-0 pl-2 font-extrabold text-copper-700">
+                  +{formatPrice(300, locale)}
+                </span>
               </label>
             </div>
 
@@ -802,11 +806,13 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Reassurance Block */}
-            <div className="mt-5 grid grid-cols-1 gap-2.5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs sm:grid-cols-3">
+            <div className="mt-5 grid grid-cols-1 gap-2.5 rounded-2xl border border-copper-500/15 bg-[#FFF9F5] p-4 text-xs sm:grid-cols-3">
               <div className="flex items-center gap-2">
                 <Truck className="h-4 w-4 shrink-0 text-emeraldBrand-700" />
                 <span className="font-semibold text-zinc-800">
-                  {locale === "fr" ? "Expédition 48h (Offerte ≥80€)" : "Ships in 48h (Free €80+)"}
+                  {locale === "fr"
+                    ? `Expédition 48h (Offerte ≥ ${formatPrice(settings.freeShippingThresholdCents, locale)})`
+                    : `Ships in 48h (Free ≥ ${formatPrice(settings.freeShippingThresholdCents, locale)})`}
                 </span>
               </div>
               <div className="flex items-center gap-2">
