@@ -16,6 +16,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { centsToFcfa, fcfaToCents, formatPrice } from "@/lib/format";
 import { DEFAULT_STORE_SETTINGS } from "@/lib/seed-data";
 import {
   MAX_PROMO_DISCOUNT_PERCENT,
@@ -320,32 +321,32 @@ export function AdminSettings() {
           <div className="mb-5 rounded-xl border border-zinc-100 bg-zinc-50 px-4 py-3 text-xs text-zinc-700">
             Règle active :{" "}
             <strong className="text-zinc-950">
-              Livraison offerte dès {(settings.freeShippingThresholdCents / 100).toFixed(2)} €
+              Livraison offerte dès {formatPrice(settings.freeShippingThresholdCents, "fr")}
             </strong>
             , sinon{" "}
             <strong className="text-zinc-950">
-              {(settings.standardShippingCents / 100).toFixed(2)} €
+              {formatPrice(settings.standardShippingCents, "fr")}
             </strong>{" "}
-            (flocage : +{(settings.flocageFeeCents / 100).toFixed(2)} €, écusson : +
-            {(settings.badgeFeeCents / 100).toFixed(2)} €).
+            (flocage : +{formatPrice(settings.flocageFeeCents, "fr")}, écusson : +
+            {formatPrice(settings.badgeFeeCents, "fr")}).
           </div>
 
           <form onSubmit={handleSaveForm} className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-zinc-800">
-                Seuil livraison offerte (€)
+                Seuil livraison offerte (FCFA)
               </label>
               <input
                 type="number"
                 min={0}
-                step="1"
-                value={settings.freeShippingThresholdCents / 100}
+                step="500"
+                value={centsToFcfa(settings.freeShippingThresholdCents)}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
                     freeShippingThresholdCents: Math.max(
                       0,
-                      Math.round(Number(e.target.value || 0) * 100)
+                      fcfaToCents(Number(e.target.value || 0))
                     ),
                   })
                 }
@@ -358,19 +359,19 @@ export function AdminSettings() {
 
             <div>
               <label className="mb-1 block text-xs font-bold text-zinc-800">
-                Frais de livraison standard (€)
+                Frais de livraison standard (FCFA)
               </label>
               <input
                 type="number"
                 min={0}
-                step="0.1"
-                value={settings.standardShippingCents / 100}
+                step="100"
+                value={centsToFcfa(settings.standardShippingCents)}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
                     standardShippingCents: Math.max(
                       0,
-                      Math.round(Number(e.target.value || 0) * 100)
+                      fcfaToCents(Number(e.target.value || 0))
                     ),
                   })
                 }
@@ -380,17 +381,17 @@ export function AdminSettings() {
 
             <div>
               <label className="mb-1 block text-xs font-bold text-zinc-800">
-                Supplément flocage dos (€)
+                Supplément flocage dos (FCFA)
               </label>
               <input
                 type="number"
                 min={0}
-                step="0.5"
-                value={settings.flocageFeeCents / 100}
+                step="100"
+                value={centsToFcfa(settings.flocageFeeCents)}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    flocageFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
+                    flocageFeeCents: Math.max(0, fcfaToCents(Number(e.target.value || 0))),
                   })
                 }
                 className="input-field"
@@ -399,17 +400,17 @@ export function AdminSettings() {
 
             <div>
               <label className="mb-1 block text-xs font-bold text-zinc-800">
-                Supplément écusson brodé (€)
+                Supplément écusson brodé (FCFA)
               </label>
               <input
                 type="number"
                 min={0}
-                step="0.5"
-                value={settings.badgeFeeCents / 100}
+                step="100"
+                value={centsToFcfa(settings.badgeFeeCents)}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
-                    badgeFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
+                    badgeFeeCents: Math.max(0, fcfaToCents(Number(e.target.value || 0))),
                   })
                 }
                 className="input-field"

@@ -13,7 +13,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatPrice, getStyleLabel } from "@/lib/format";
+import { formatPrice, getStyleLabel, centsToFcfa, fcfaToCents } from "@/lib/format";
 import { getProductMedia } from "@/lib/product-images";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
@@ -88,7 +88,7 @@ export function AdminProducts() {
     subtitle: "",
     description: "Nouvelle pièce créée depuis le back-office ZAMBIA STORE.",
     category: "classique" as const,
-    price: "39",
+    price: "25000",
     gsm: "220",
     initialStock: "12",
     frontImage: "",
@@ -189,7 +189,7 @@ export function AdminProducts() {
         subtitle: newProd.subtitle,
         description: newProd.description,
         category: newProd.category,
-        basePriceCents: Math.round(Number(newProd.price || 0) * 100),
+        basePriceCents: fcfaToCents(Number(newProd.price || 0)),
         grammageGsm: Number(newProd.gsm || 220),
         initialStock: Math.max(0, Math.floor(Number(newProd.initialStock || 0))),
         designMotif: "minimal",
@@ -205,7 +205,7 @@ export function AdminProducts() {
         subtitle: "",
         description: "Nouvelle pièce créée depuis le back-office ZAMBIA STORE.",
         category: "classique",
-        price: "39",
+        price: "25000",
         gsm: "220",
         initialStock: "12",
         frontImage: "",
@@ -229,8 +229,8 @@ export function AdminProducts() {
         subtitle: String(fd.get("subtitle") || product.subtitle),
         description: String(fd.get("description") || product.description),
         category: String(fd.get("category") || product.category),
-        basePriceCents: Math.round(
-          Number(fd.get("priceEur") || product.basePriceCents / 100) * 100
+        basePriceCents: fcfaToCents(
+          Number(fd.get("priceFcfa") || centsToFcfa(product.basePriceCents))
         ),
         grammageGsm: Number(fd.get("gsm") || product.grammageGsm),
         status: String(fd.get("status") || product.status),
@@ -273,8 +273,8 @@ export function AdminProducts() {
         action: "update_variant_stock",
         variantId: variant.id,
         stock: Number(fd.get("stock") || 0),
-        priceCents: Math.round(
-          Number(fd.get("priceEur") || variant.priceCents / 100) * 100
+        priceCents: fcfaToCents(
+          Number(fd.get("priceFcfa") || centsToFcfa(variant.priceCents))
         ),
       },
       `Variante ${variant.sku} mise à jour.`
@@ -380,16 +380,16 @@ export function AdminProducts() {
           </div>
           <div>
             <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-              Prix de base (€)
+              Prix de base (FCFA)
             </label>
             <input
               required
               type="number"
-              step="0.01"
-              min="1"
+              step="50"
+              min="100"
               value={newProd.price}
               onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
-              placeholder="39"
+              placeholder="25000"
               className="input-field"
             />
           </div>
@@ -582,14 +582,14 @@ export function AdminProducts() {
                       </div>
                       <div>
                         <label className="text-[11px] font-bold text-zinc-700 block mb-1">
-                          Prix (€)
+                          Prix (FCFA)
                         </label>
                         <input
-                          name="priceEur"
+                          name="priceFcfa"
                           type="number"
-                          step="0.01"
-                          min="1"
-                          defaultValue={(p.basePriceCents / 100).toFixed(2)}
+                          step="5"
+                          min="100"
+                          defaultValue={centsToFcfa(p.basePriceCents)}
                           className="input-field text-xs"
                         />
                       </div>
@@ -717,14 +717,14 @@ export function AdminProducts() {
                           </div>
                           <div className="flex items-center gap-2">
                             <label className="flex items-center gap-1 text-[10px]">
-                              €
+                              FCFA
                               <input
-                                name="priceEur"
+                                name="priceFcfa"
                                 type="number"
-                                step="0.01"
-                                min="1"
-                                defaultValue={(v.priceCents / 100).toFixed(2)}
-                                className="w-16 rounded border border-zinc-300 px-1.5 py-1 text-[10px] font-bold"
+                                step="5"
+                                min="100"
+                                defaultValue={centsToFcfa(v.priceCents)}
+                                className="w-20 rounded border border-zinc-300 px-1.5 py-1 text-[10px] font-bold"
                               />
                             </label>
                             <label className="flex items-center gap-1 text-[10px]">

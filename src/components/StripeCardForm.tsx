@@ -151,7 +151,7 @@ function StripeCardElement({
         </label>
         {minApplied && (
           <p className="mb-2 text-[11px] font-medium text-amber-800">
-            Minimum carte bancaire (Stripe) appliqué : 0,50 €
+            Minimum carte bancaire (Stripe) appliqué : 330 FCFA (0,50 €)
           </p>
         )}
         <div className="rounded-xl border border-zinc-300/90 bg-white px-3.5 py-3 transition focus-within:border-zinc-950 focus-within:ring-2 focus-within:ring-zinc-950/10">

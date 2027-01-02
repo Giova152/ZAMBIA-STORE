@@ -59,7 +59,7 @@ function CheckoutContent() {
   const [line2, setLine2] = useState(defaultAddr?.line2 || "");
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || "");
   const [city, setCity] = useState(defaultAddr?.city || "");
-  const [country, setCountry] = useState(defaultAddr?.country || "France");
+  const [country, setCountry] = useState(defaultAddr?.country || "Bénin");
   const [detectedCountry, setDetectedCountry] = useState<string | null>(null);
 
   // Détection automatique du pays depuis la région/IP (Vercel / Cloudflare)
@@ -73,8 +73,8 @@ function CheckoutContent() {
           if (data.code && mounted) {
             setDetectedCountry(data.code);
             if (
-              country === (defaultAddr?.country || "France") ||
-              country === "France"
+              country === (defaultAddr?.country || "Bénin") ||
+              country === "Bénin"
             ) {
               setCountry(data.code);
             }
@@ -95,10 +95,10 @@ function CheckoutContent() {
   const [appliedPromo, setAppliedPromo] = useState(initialPromo);
   const [promoMsg, setPromoMsg] = useState("");
 
-  // Payment method (Stripe for card, FeexPay for Mobile Money, plus Bank Transfer)
+  // Payment method (FeexPay Mobile Money en priorité, Stripe carte, plus Virement)
   const [paymentMethod, setPaymentMethod] = useState<
     "stripe" | "feexpay_momo" | "bank_transfer_demo"
-  >("stripe");
+  >("feexpay_momo");
   const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
     string | null
   >(null);
@@ -412,7 +412,7 @@ function CheckoutContent() {
                   value={line1}
                   onChange={(e) => setLine1(e.target.value)}
                   className="input-field mt-1"
-                  placeholder="24 Rue des Archives"
+                  placeholder="Ex : Rue des Cocotiers, Haie Vive"
                 />
               </div>
               <div>
@@ -424,12 +424,13 @@ function CheckoutContent() {
                   value={line2}
                   onChange={(e) => setLine2(e.target.value)}
                   className="input-field mt-1"
+                  placeholder="Ex : Quartier, repère..."
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-zinc-800">
-                    {locale === "fr" ? "Code postal *" : "Postal code *"}
+                    {locale === "fr" ? "Code postal / BP *" : "Postal code / PO Box *"}
                   </label>
                   <input
                     required
@@ -437,6 +438,7 @@ function CheckoutContent() {
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
                     className="input-field mt-1"
+                    placeholder="Ex : 01 BP 1240"
                   />
                 </div>
                 <div>
@@ -449,6 +451,7 @@ function CheckoutContent() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="input-field mt-1"
+                    placeholder="Ex : Cotonou, Abidjan, Dakar..."
                   />
                 </div>
               </div>
@@ -472,6 +475,22 @@ function CheckoutContent() {
               <button
                 type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
+                  paymentMethod === "feexpay_momo"
+                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
+                }`}
+                onClick={() => setPaymentMethod("feexpay_momo")}
+              >
+                <Smartphone className="mb-2 h-5 w-5 text-copper-600" />
+                <p className="text-sm font-bold text-zinc-950">Mobile Money</p>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  MTN, Moov, Orange, Celtiis (FeexPay)
+                </p>
+              </button>
+
+              <button
+                type="button"
+                className={`rounded-xl border-2 p-4 text-left transition ${
                   paymentMethod === "stripe"
                     ? "border-zinc-950 bg-zinc-50 shadow-sm"
                     : "border-zinc-200 bg-white hover:border-zinc-400"
@@ -490,22 +509,6 @@ function CheckoutContent() {
               <button
                 type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
-                  paymentMethod === "feexpay_momo"
-                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-zinc-400"
-                }`}
-                onClick={() => setPaymentMethod("feexpay_momo")}
-              >
-                <Smartphone className="mb-2 h-5 w-5 text-copper-600" />
-                <p className="text-sm font-bold text-zinc-950">Mobile Money</p>
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  MTN, Moov, Orange, Celtiis (FeexPay)
-                </p>
-              </button>
-
-              <button
-                type="button"
-                className={`rounded-xl border-2 p-4 text-left transition ${
                   paymentMethod === "bank_transfer_demo"
                     ? "border-zinc-950 bg-zinc-50 shadow-sm"
                     : "border-zinc-200 bg-white hover:border-zinc-400"
@@ -517,7 +520,7 @@ function CheckoutContent() {
                   {locale === "fr" ? "Virement bancaire" : "Bank Transfer"}
                 </p>
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  SEPA / Instantané
+                  UEMOA / SEPA / Instantané
                 </p>
               </button>
             </div>

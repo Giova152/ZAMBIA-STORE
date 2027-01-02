@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, ExternalLink, Download, AlertCircle, MapPin, ChevronDown, ChevronUp, Mail } from "lucide-react";
-import { formatPrice, formatDate } from "@/lib/format";
+import { formatPrice, formatDate, centsToFcfa } from "@/lib/format";
 import { useAdminUI } from "@/components/admin/AdminUIProvider";
 
 interface OrderItemSummary {
@@ -234,7 +234,7 @@ export function AdminOrders() {
       "Ville",
       "Pays",
       "Articles",
-      "Total (EUR)",
+      "Total (FCFA)",
       "Paiement",
       "Ref Paiement",
       "Statut",
@@ -254,7 +254,7 @@ export function AdminOrders() {
         o.shippingAddress?.city || "",
         o.shippingAddress?.country || "",
         o.itemsCount,
-        (o.totalCents / 100).toFixed(2).replace(".", ","),
+        centsToFcfa(o.totalCents),
         o.paymentMethod,
         o.paymentRef || "",
         STATUS_OPTIONS.find((s) => s.id === o.status)?.label || o.status,

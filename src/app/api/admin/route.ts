@@ -173,7 +173,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     subtitle: z.string().min(2).max(180),
     description: z.string().min(10).max(1500),
     category: z.enum(["classique", "oversize", "polo", "capsule"]),
-    basePriceCents: z.number().int().min(100).max(100000),
+    basePriceCents: z.number().int().min(15).max(1000000),
     grammageGsm: z.number().int().min(120).max(450),
     designMotif: z.enum(["minimal", "copper_crest", "lusaka_lines", "emerald_patch", "atelier_back"]),
     initialStock: z.number().int().min(0).max(999).optional(),
@@ -193,7 +193,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     subtitle: z.string().min(2).max(180),
     description: z.string().min(5).max(1500),
     category: z.enum(["classique", "oversize", "polo", "capsule"]),
-    basePriceCents: z.number().int().min(100).max(100000),
+    basePriceCents: z.number().int().min(15).max(1000000),
     grammageGsm: z.number().int().min(120).max(450),
     status: z.enum(["draft", "published", "archived"]),
     featured: z.boolean().optional(),
@@ -209,7 +209,7 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     action: z.literal("update_variant_stock"),
     variantId: z.string(),
     stock: z.number().int().min(0).max(9999),
-    priceCents: z.number().int().min(100).max(100000).optional(),
+    priceCents: z.number().int().min(15).max(1000000).optional(),
   }),
   z.object({
     action: z.literal("upsert_color"),
@@ -534,7 +534,7 @@ export async function POST(req: NextRequest) {
             const effectiveDelta = input.basePriceCents - currentMinVariant;
             if (effectiveDelta !== 0) {
               for (const v of productVariants) {
-                v.priceCents = Math.max(100, v.priceCents + effectiveDelta);
+                v.priceCents = Math.max(15, v.priceCents + effectiveDelta);
               }
             }
           }

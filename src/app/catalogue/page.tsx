@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
+import { formatPrice } from "@/lib/format";
 import { GarmentSize, ProductCategory } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
 
@@ -214,13 +215,13 @@ function CatalogContent() {
 
           <div className="flex h-10 items-center justify-between gap-2.5 rounded-xl border border-zinc-300/90 bg-white px-3">
             <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-700">
-              Max {maxPriceEur} €
+              Max {formatPrice(maxPriceEur * 100, locale)}
             </span>
             <input
               type="range"
-              min={30}
+              min={1}
               max={80}
-              step={5}
+              step={1}
               value={maxPriceEur}
               onChange={(e) => setMaxPriceEur(Number(e.target.value))}
               className="h-1.5 w-full max-w-[78px] cursor-pointer accent-zinc-950"

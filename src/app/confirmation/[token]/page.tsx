@@ -66,10 +66,9 @@ function buildInvoiceHtml(
         <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;text-align:center;">${
           i.quantity
         }</td>
-        <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;text-align:right;font-weight:700;">${(
-          (i.unitPriceCents * i.quantity) /
-          100
-        ).toFixed(2)} €</td>
+        <td style="padding:12px 10px;border-bottom:1px solid #e4e4e7;text-align:right;font-weight:700;">${escapeInvoiceHtml(
+          formatPrice(i.unitPriceCents * i.quantity, locale)
+        )}</td>
       </tr>`
     )
     .join("");
@@ -148,22 +147,24 @@ function buildInvoiceHtml(
         <tbody>${rowsHtml}</tbody>
       </table>
       <div style="margin-top:22px;margin-left:auto;max-width:270px;font-size:13px;">
-        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sous-total</span><span>${(
-          order.subtotalCents / 100
-        ).toFixed(2)} €</span></div>
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Sous-total</span><span>${escapeInvoiceHtml(
+          formatPrice(order.subtotalCents, locale)
+        )}</span></div>
         ${
           order.discountCents > 0
             ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#047857;"><span>Réduction${
                 order.promoCode ? ` (${escapeInvoiceHtml(order.promoCode)})` : ""
-              }</span><span>-${(order.discountCents / 100).toFixed(2)} €</span></div>`
+              }</span><span>-${escapeInvoiceHtml(
+                formatPrice(order.discountCents, locale)
+              )}</span></div>`
             : ""
         }
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Livraison</span><span>${
-          order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
+          order.shippingCents === 0 ? "Offerte" : escapeInvoiceHtml(formatPrice(order.shippingCents, locale))
         }</span></div>
-        <div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:2px solid #0a0a0b;font-size:16px;font-weight:800;"><span>Total TTC</span><span>${(
-          order.totalCents / 100
-        ).toFixed(2)} €</span></div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:2px solid #0a0a0b;font-size:16px;font-weight:800;"><span>Total TTC</span><span>${escapeInvoiceHtml(
+          formatPrice(order.totalCents, locale)
+        )}</span></div>
       </div>
       <div class="no-print" style="margin-top:24px;text-align:right;">
         <button onclick="window.print()" style="background:#0a0a0b;color:#ffffff;border:none;border-radius:999px;padding:10px 18px;font-size:12px;font-weight:700;cursor:pointer;">Imprimer / Enregistrer en PDF</button>
@@ -312,7 +313,7 @@ export default function ConfirmationPage() {
       doc.text(String(item.quantity), pageWidth - margin - 34, y, { align: "center" });
       doc.setFont("helvetica", "bold");
       doc.text(
-        `${((item.unitPriceCents * item.quantity) / 100).toFixed(2)} €`,
+        formatPrice(item.unitPriceCents * item.quantity, locale),
         pageWidth - margin,
         y,
         { align: "right" }
@@ -348,25 +349,25 @@ export default function ConfirmationPage() {
       y += bold ? 8 : 6;
     };
 
-    drawTotalRow("Sous-total", `${(order.subtotalCents / 100).toFixed(2)} €`);
+    drawTotalRow("Sous-total", formatPrice(order.subtotalCents, locale));
     if (order.discountCents > 0) {
       drawTotalRow(
         `Réduction${order.promoCode ? ` (${order.promoCode})` : ""}`,
-        `-${(order.discountCents / 100).toFixed(2)} €`,
+        `-${formatPrice(order.discountCents, locale)}`,
         false,
         true
       );
     }
     drawTotalRow(
       "Livraison",
-      order.shippingCents === 0 ? "Offerte" : `${(order.shippingCents / 100).toFixed(2)} €`
+      order.shippingCents === 0 ? "Offerte" : formatPrice(order.shippingCents, locale)
     );
 
     doc.setDrawColor(10, 10, 11);
     doc.setLineWidth(0.5);
     doc.line(labelX, y - 2, valX, y - 2);
     y += 4;
-    drawTotalRow("Total TTC", `${(order.totalCents / 100).toFixed(2)} €`, true);
+    drawTotalRow("Total TTC", formatPrice(order.totalCents, locale), true);
 
     // Pied de page
     const footerY = doc.internal.pageSize.getHeight() - 16;

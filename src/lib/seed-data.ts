@@ -14,8 +14,8 @@ import {
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: "ZAMBIA STORE",
-  announcementFr: "Livraison offerte dès 80 € • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
-  announcementEn: "Free Shipping from €80 • Custom Atelier Print • 30-Day Money-Back Guarantee",
+  announcementFr: "Livraison offerte dès 52 500 FCFA • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
+  announcementEn: "Free Shipping from 52,500 FCFA • Custom Atelier Print • 30-Day Money-Back Guarantee",
   heroBadgeFr: "Vestiaire Atelier {year}",
   heroTitleFr: "Le vestiaire pensé pour durer.",
   heroSubtitleFr:
@@ -482,10 +482,10 @@ function buildSeedStoreData(): RuntimeStoreData {
         customerPhone: "+33 6 12 34 56 78",
         shippingAddress: {
           fullName: "Amina Banda",
-          line1: "24 Rue des Archives",
-          postalCode: "75004",
-          city: "Paris",
-          country: "France",
+          line1: "Rue des Cocotiers, Haie Vive",
+          postalCode: "01 BP 1240",
+          city: "Cotonou",
+          country: "Bénin",
         },
         items: [
           {
@@ -535,10 +535,10 @@ function buildSeedStoreData(): RuntimeStoreData {
         customerEmail: "client@zambia-store.demo",
         shippingAddress: {
           fullName: "Amina Banda",
-          line1: "24 Rue des Archives",
-          postalCode: "75004",
-          city: "Paris",
-          country: "France",
+          line1: "Rue des Cocotiers, Haie Vive",
+          postalCode: "01 BP 1240",
+          city: "Cotonou",
+          country: "Bénin",
         },
         items: [
           {

@@ -28,7 +28,10 @@ export function fcfaToCents(fcfa: number): number {
 
 export function formatPrice(cents: number, _locale: Locale = "fr"): string {
   const fcfa = centsToFcfa(cents);
-  return `${new Intl.NumberFormat("fr-FR").format(fcfa)} FCFA`;
+  const formatted = new Intl.NumberFormat("fr-FR")
+    .format(fcfa)
+    .replace(/[\u00A0\u202F]/g, " ");
+  return `${formatted} FCFA`;
 }
 
 export function formatDate(iso: string, locale: Locale = "fr"): string {

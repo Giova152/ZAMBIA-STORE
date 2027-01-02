@@ -14,7 +14,7 @@ import {
   verifyFeexPayPayment,
   verifyStripePayment,
 } from "@/lib/payment-verification";
-import { calculateDiscountCents, calculateShippingCents } from "@/lib/format";
+import { calculateDiscountCents, calculateShippingCents, formatPrice } from "@/lib/format";
 import {
   calculatePromoDiscountCents,
   findActivePromoCode,
@@ -424,7 +424,7 @@ export async function POST(req: NextRequest) {
       action: "order.created",
       entityType: "order",
       entityId: newOrder.reference,
-      details: `Nouvelle commande (${orderItems.length} ligne(s), ${(totalCents / 100).toFixed(2)} €)`,
+      details: `Nouvelle commande (${orderItems.length} ligne(s), ${formatPrice(totalCents, "fr")})`,
     });
     await writeStoreAsync(store);
     await syncOrderToSupabase(newOrder);
