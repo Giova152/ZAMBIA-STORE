@@ -59,22 +59,26 @@ export function ProductCard({ product }: ProductCardProps) {
           />
         </Link>
 
-        {/* Top Left Badges */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
+        {/* Top Left Badge */}
+        <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
+          <span
+            className={`rounded-full px-3 py-1 text-[10px] font-bold text-white shadow-sm ${
+              totalStock > 0 ? "bg-emeraldBrand-600" : "bg-zinc-700"
+            }`}
+          >
+            {totalStock > 0
+              ? locale === "fr"
+                ? "Disponible"
+                : "Available"
+              : locale === "fr"
+                ? "Épuisé"
+                : "Sold out"}
+          </span>
           {product.isNew && (
-            <span className="rounded-full bg-copper-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">
-              {locale === "fr"
-                ? `Édition ${year}`
-                : locale === "es"
-                  ? `Edición ${year}`
-                  : locale === "pt"
-                    ? `Edição ${year}`
-                    : `${year} Edition`}
+            <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-copper-700 shadow-xs">
+              {locale === "fr" ? `Édition ${year}` : `${year}`}
             </span>
           )}
-          <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-zinc-900 shadow-xs">
-            {product.grammageGsm} g/m²
-          </span>
         </div>
 
         {/* Favorite Button */}
@@ -91,63 +95,29 @@ export function ProductCard({ product }: ProductCardProps) {
           <Heart className={`h-4 w-4 ${isFav ? "fill-current" : ""}`} />
         </button>
 
-        {/* Quick Configure Hover Pill */}
-        <Link
-          href={`/produit/${product.slug}`}
-          className="absolute bottom-3 left-3 right-3 translate-y-2 rounded-full bg-copper-600/95 py-2.5 text-center text-xs font-semibold text-white opacity-0 shadow-md backdrop-blur-sm transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"
-        >
-          {totalStock > 0
-            ? locale === "fr"
-              ? "Personnaliser & Choisir taille"
-              : "Customize & Select Size"
-            : locale === "fr"
-            ? "Voir le produit"
-            : "View product"}
-        </Link>
       </div>
 
       {/* Info Below Image (Clean Editorial Card) */}
       <div className="mt-3 flex flex-1 flex-col px-1 pb-1">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-          <span className="font-semibold uppercase tracking-wider">{product.category}</span>
-          <span className="inline-flex items-center gap-0.5 font-semibold text-zinc-800">
+        <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-copper-600">
+          <span className="truncate">
+            {product.category} · {product.grammageGsm} g/m²
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-zinc-700">
             <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
             4.9
           </span>
         </div>
 
         <Link href={`/produit/${product.slug}`} className="mt-1">
-          <h3 className="font-display text-sm font-bold text-zinc-950 transition group-hover:text-copper-600 sm:text-base">
+          <h3 className="font-display text-sm font-bold leading-snug text-zinc-950 transition group-hover:text-copper-600 sm:text-base">
             {title}
           </h3>
         </Link>
 
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-          <span className="text-sm font-extrabold text-zinc-950">
-            {formatPrice(minPrice, locale)}
-          </span>
-          <span
-            className={`whitespace-nowrap text-[11px] font-semibold ${
-              totalStock > 0 ? "text-emeraldBrand-700" : "text-red-600"
-            }`}
-          >
-            {totalStock > 0
-              ? locale === "fr"
-                ? "● En stock"
-                : locale === "es"
-                ? "● En stock"
-                : locale === "pt"
-                ? "● Em stock"
-                : "● In stock"
-              : locale === "fr"
-              ? "● Rupture de stock"
-              : locale === "es"
-              ? "● Agotado"
-              : locale === "pt"
-              ? "● Esgotado"
-              : "● Sold out"}
-          </span>
-        </div>
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-500">
+          {locale === "fr" ? product.subtitle : product.description}
+        </p>
 
         {/* Swatches */}
         <div className="mt-2.5 flex items-center gap-1.5">
@@ -166,6 +136,20 @@ export function ProductCard({ product }: ProductCardProps) {
               style={{ backgroundColor: col.hexCode }}
             />
           ))}
+        </div>
+
+        <div className="mt-3 flex flex-col gap-2.5 pt-1">
+          <div>
+            <span className="inline-block rounded-lg bg-[#F4F5F7] px-2.5 py-1 text-xs font-bold text-zinc-950">
+              {formatPrice(minPrice, locale)}
+            </span>
+          </div>
+          <Link
+            href={`/produit/${product.slug}`}
+            className="inline-flex w-full items-center justify-center rounded-full bg-obsidian-950 py-2.5 text-xs font-semibold text-white transition hover:bg-copper-600"
+          >
+            {locale === "fr" ? "Acheter" : "Shop now"}
+          </Link>
         </div>
       </div>
     </article>

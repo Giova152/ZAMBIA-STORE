@@ -13,6 +13,8 @@ import { formatDynamicYear, useCurrentYear } from "@/lib/year";
 import { ProductCategory } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
 import { NewsletterBanner } from "@/components/NewsletterBanner";
+import { FaqSection } from "@/components/FaqSection";
+import { ContactSection } from "@/components/ContactSection";
 
 export default function HomePage() {
   const {
@@ -437,6 +439,10 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* FAQ & Contact Sections */}
+      <FaqSection />
+      <ContactSection />
 
       {/* Newsletter Banner — Editorial CTA */}
       <NewsletterBanner />
