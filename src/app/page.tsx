@@ -234,37 +234,43 @@ export default function HomePage() {
       </section>
 
       {/* Visual Category Cards */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-zinc-950 sm:text-3xl">
-            {locale === "fr" ? "Explorer par coupe" : "Shop by Fit"}
+          <h2 className="font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+            {locale === "fr" ? (
+              <>
+                Explorer par <span className="text-copper-600">coupe</span>
+              </>
+            ) : (
+              "Shop by Fit"
+            )}
           </h2>
           <Link
             href="/catalogue"
-            className="text-xs font-bold uppercase tracking-wider text-copper-600 hover:underline"
+            className="text-xs font-semibold text-copper-600 hover:underline"
           >
             {t.home.viewAll}
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {categories.map((cat) => (
             <Link
               key={cat.id}
               href={`/catalogue?category=${cat.id}`}
-              className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F4F5]"
+              className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#FDF3EC] shadow-[0_18px_40px_-18px_rgba(45,25,15,0.22)] ring-1 ring-copper-500/10"
             >
               <img
                 src={settings.categoryImages?.[cat.id] || cat.img}
                 alt={locale === "fr" ? cat.labelFr : cat.labelEn}
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-zinc-950/15 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 text-white">
-                <p className="font-display text-sm font-bold uppercase sm:text-base">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#3B190E]/85 via-[#3B190E]/15 to-transparent" />
+              <div className="absolute bottom-4 left-4 right-4 text-white">
+                <p className="font-display text-sm font-bold sm:text-base">
                   {locale === "fr" ? cat.labelFr : cat.labelEn}
                 </p>
-                <p className="text-[11px] text-zinc-200">
+                <p className="text-[11px] text-[#FCEBE1]/90">
                   {locale === "fr" ? cat.subFr : cat.subEn}
                 </p>
               </div>
@@ -274,13 +280,13 @@ export default function HomePage() {
       </section>
 
       {/* Featured / Bestsellers Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-zinc-950 sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
               {t.home.collectionsTitle}
             </h2>
-            <p className="mt-1 text-sm text-zinc-500">{t.home.collectionsSub}</p>
+            <p className="mt-1 text-sm text-zinc-600">{t.home.collectionsSub}</p>
           </div>
           <Link href="/catalogue" className="btn-secondary py-2 text-xs">
             {t.home.viewAll}
@@ -291,7 +297,7 @@ export default function HomePage() {
         {loadingCatalog ? (
           <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-zinc-100" />
+              <div key={i} className="aspect-[4/5] animate-pulse rounded-3xl bg-[#F6E9E0]" />
             ))}
           </div>
         ) : (
@@ -303,24 +309,25 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Validated Design Rotation on Realistic Dark Architectural Backdrop */}
-      <section className="bg-atelier-dark mt-12 border-y border-white/10 py-16 text-white">
+      {/* Validated Design Rotation — Section éditoriale chaleureuse */}
+      <section className="mt-12 border-y border-copper-500/10 bg-gradient-to-b from-[#FDF3EC] to-[#FFF9F5] py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <span className="inline-block rounded-full border border-copper-500/40 bg-copper-500/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-copper-100">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold text-copper-700 shadow-xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-copper-600" />
                 Print on Demand • Sélection dynamique
               </span>
-              <h2 className="mt-3 font-display text-2xl font-bold uppercase tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
                 {t.home.designsTitle}
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-zinc-300">{t.home.designsSub}</p>
+              <p className="mt-1 max-w-2xl text-sm text-zinc-600">{t.home.designsSub}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setRotationOffset((n) => n + 1)}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-zinc-950"
+                className="btn-secondary py-2 text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t.home.refreshSelection}
@@ -329,14 +336,14 @@ export default function HomePage() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-400">{t.home.prefLabel}</span>
+            <span className="text-xs font-semibold text-zinc-500">{t.home.prefLabel}</span>
             <button
               type="button"
               onClick={() => setPreferredCategory(null)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                 preferredCategory === null
-                  ? "bg-white text-zinc-950"
-                  : "bg-white/10 text-zinc-200 ring-1 ring-white/15 hover:bg-white/20"
+                  ? "bg-copper-600 text-white shadow-sm"
+                  : "bg-white text-zinc-700 ring-1 ring-copper-500/15 hover:text-copper-700"
               }`}
             >
               {t.home.prefNone}
@@ -346,10 +353,10 @@ export default function HomePage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setPreferredCategory(cat.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   preferredCategory === cat.id
-                    ? "bg-copper-500 text-white"
-                    : "bg-white/10 text-zinc-200 ring-1 ring-white/15 hover:bg-white/20"
+                    ? "bg-copper-600 text-white shadow-sm"
+                    : "bg-white text-zinc-700 ring-1 ring-copper-500/15 hover:text-copper-700"
                 }`}
               >
                 {locale === "fr" ? cat.labelFr : cat.labelEn}
@@ -361,7 +368,7 @@ export default function HomePage() {
             {recommendedDesigns.map((product) => (
               <div
                 key={product.id}
-                className="rounded-2xl border border-white/15 bg-white/95 p-3 text-zinc-950 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.6)] backdrop-blur-md"
+                className="rounded-3xl border border-white bg-white p-3.5 text-zinc-950 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.12)]"
               >
                 <ProductCard product={product} />
               </div>
@@ -373,13 +380,19 @@ export default function HomePage() {
       {/* Journal Preview — Editorial Magazine Layout */}
       {posts.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          <div className="flex items-end justify-between gap-4 border-b border-zinc-200/80 pb-4">
-            <h2 className="font-display text-2xl font-bold uppercase tracking-tight text-zinc-950">
-              {locale === "fr" ? "Le Journal ZAMBIA" : "The ZAMBIA Journal"}
+          <div className="flex items-end justify-between gap-4 border-b border-copper-500/15 pb-4">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-zinc-950">
+              {locale === "fr" ? (
+                <>
+                  Le Journal <span className="text-copper-600">ZAMBIA</span>
+                </>
+              ) : (
+                "The ZAMBIA Journal"
+              )}
             </h2>
             <Link
               href="/blog"
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-600 transition hover:text-zinc-950 hover:underline"
+              className="text-xs font-semibold text-copper-600 transition hover:underline"
             >
               {locale === "fr" ? "Tous les articles" : "All articles"}
             </Link>
