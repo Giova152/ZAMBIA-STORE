@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  ChevronDown,
   Globe,
   Headphones,
   Heart,
@@ -12,7 +13,7 @@ import {
   Package,
   Shirt,
   ShoppingBag,
-  User,
+  UserRound,
   X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
@@ -27,6 +28,7 @@ export function Navbar() {
     useStore();
   const t = getDict(locale);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pagesOpen, setPagesOpen] = useState(false);
 
   // Bloquer le défilement de la page quand le tiroir mobile est ouvert
   useEffect(() => {
@@ -48,10 +50,18 @@ export function Navbar() {
   }
 
   const navLinks = [
+    { href: "/", label: locale === "fr" ? "Accueil" : "Home", icon: Shirt },
     { href: "/catalogue", label: t.nav.catalog, icon: Shirt },
     { href: "/catalogue?category=oversize", label: t.nav.oversize, icon: ShoppingBag },
     { href: "/blog", label: t.nav.blog, icon: BookOpen },
     { href: "/sav", label: t.nav.sav, icon: Headphones },
+  ];
+
+  const pagesLinks = [
+    { href: "/blog", label: locale === "fr" ? "Journal" : "Journal" },
+    { href: "/suivi", label: locale === "fr" ? "Suivi commande" : "Track order" },
+    { href: "/sav", label: locale === "fr" ? "SAV & FAQ" : "Support & FAQ" },
+    { href: "/compte#favoris", label: t.nav.favorites },
   ];
 
   const isActive = (href: string) =>
@@ -59,108 +69,201 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-copper-500/10 bg-[#FFF9F5]/90 backdrop-blur-xl">
-        {/* Main editorial header bar */}
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-[72px] sm:px-6">
-          {/* Left: Mobile menu toggle */}
-          <div className="flex items-center lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-950 transition hover:bg-copper-500/10"
-              aria-label="Ouvrir le menu"
-            >
-              <Menu className="h-5 w-5 stroke-[1.75]" />
-            </button>
-          </div>
-
-          {/* Brand Logo (Centered on mobile, Left on desktop) */}
+      <header className="sticky top-0 z-40 bg-white/85 shadow-[0_8px_30px_-20px_rgba(29,29,39,0.35)] backdrop-blur-xl transition-[background-color,box-shadow,backdrop-filter] duration-300">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[84px] lg:gap-6">
+          {/* Brand Logo */}
           <Link
             href="/"
-            className="justify-self-center transition hover:opacity-80 lg:justify-self-start"
+            aria-label={`${settings.storeName} — accueil`}
+            className="group inline-flex shrink-0 items-center transition hover:opacity-85"
           >
             <BrandLogo storeName={settings.storeName} variant="dark" compact />
           </Link>
 
-          {/* Center Desktop Navigation — clean editorial links */}
-          <nav aria-label="Navigation principale" className="hidden items-center gap-7 lg:flex">
-            {navLinks.map((link) => {
-              const active = isActive(link.href);
-              return (
+          {/* Desktop Navigation & Right Pill Actions */}
+          <nav
+            aria-label="Menu principal"
+            className="hidden flex-1 items-center justify-between gap-8 pl-12 lg:flex"
+          >
+            <ul className="flex items-center gap-1">
+              <li>
                 <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`relative py-1.5 text-[13px] font-medium transition ${
-                    active ? "font-semibold text-copper-700" : "text-zinc-600 hover:text-zinc-950"
+                  href="/"
+                  aria-current={isActive("/") ? "page" : undefined}
+                  className={`px-3 py-2 text-[13px] transition-colors ${
+                    isActive("/")
+                      ? "font-semibold text-copper-600"
+                      : "font-medium text-zinc-600 hover:text-zinc-950"
                   }`}
                 >
-                  {link.label}
-                  {active && (
-                    <span className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-copper-600" />
-                  )}
+                  {locale === "fr" ? "Accueil" : "Home"}
                 </Link>
-              );
-            })}
+              </li>
+              <li>
+                <Link
+                  href="/catalogue"
+                  aria-current={isActive("/catalogue") ? "page" : undefined}
+                  className={`px-3 py-2 text-[13px] transition-colors ${
+                    isActive("/catalogue")
+                      ? "font-semibold text-copper-600"
+                      : "font-medium text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  {t.nav.catalog}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/catalogue?category=oversize"
+                  className="px-3 py-2 text-[13px] font-medium text-zinc-600 transition-colors hover:text-zinc-950"
+                >
+                  {t.nav.oversize}
+                </Link>
+              </li>
+              <li
+                className="relative"
+                onMouseEnter={() => setPagesOpen(true)}
+                onMouseLeave={() => setPagesOpen(false)}
+              >
+                <button
+                  type="button"
+                  aria-expanded={pagesOpen}
+                  aria-haspopup="true"
+                  onClick={() => setPagesOpen((v) => !v)}
+                  className="flex items-center gap-1 px-3 py-2 text-[13px] font-medium text-zinc-600 transition-colors hover:text-zinc-950"
+                >
+                  Pages
+                  <ChevronDown
+                    className={`size-4 transition-transform ${pagesOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <ul
+                  className={`absolute left-1/2 top-full mt-2 w-52 -translate-x-1/2 rounded-3xl bg-white p-2 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.22)] ring-1 ring-copper-500/10 transition-all duration-200 ${
+                    pagesOpen
+                      ? "visible translate-y-0 opacity-100"
+                      : "invisible -translate-y-1 opacity-0"
+                  }`}
+                >
+                  {pagesLinks.map((sub) => (
+                    <li key={sub.href}>
+                      <Link
+                        href={sub.href}
+                        onClick={() => setPagesOpen(false)}
+                        className="block rounded-2xl px-4 py-2.5 text-[13px] font-medium text-zinc-700 transition-colors hover:bg-[#FDF3EC] hover:text-copper-600"
+                      >
+                        {sub.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+              <li>
+                <Link
+                  href="/sav"
+                  aria-current={isActive("/sav") ? "page" : undefined}
+                  className={`px-3 py-2 text-[13px] transition-colors ${
+                    isActive("/sav")
+                      ? "font-semibold text-copper-600"
+                      : "font-medium text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  Contact
+                </Link>
+              </li>
+            </ul>
+
+            <div className="flex items-center gap-2.5">
+              <MusicPlayer />
+
+              <div className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-zinc-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.18)] ring-1 ring-black/5">
+                <Globe className="size-3.5" />
+                <select
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value as Locale)}
+                  aria-label="Langue"
+                  className="cursor-pointer bg-transparent pr-4 text-[12px] font-semibold text-zinc-800 focus:outline-none"
+                  style={{ backgroundPosition: "right 0 center" }}
+                >
+                  {SUPPORTED_LOCALES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <Link
+                href="/compte"
+                aria-label={currentUser ? currentUser.fullName : "Mon espace · Se connecter"}
+                title={currentUser ? currentUser.fullName : "Mon espace · Se connecter"}
+                className="relative grid size-10 shrink-0 place-items-center rounded-full bg-white text-zinc-950 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition hover:text-copper-600"
+              >
+                <UserRound className="size-[17px]" aria-hidden="true" />
+                {favorites.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white">
+                    {favorites.length}
+                  </span>
+                )}
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setCartDrawerOpen(true)}
+                aria-label={t.nav.cart}
+                className="relative inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-[13px] font-medium text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:text-copper-700 active:scale-[0.97]"
+              >
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                <span>{locale === "fr" ? "Panier" : "Cart"}</span>
+                {cartCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-copper-600 px-1.5 text-[10px] font-bold text-white">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+
+              <Link
+                href="/catalogue"
+                className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-copper-600 px-5 text-[13px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(181,98,53,0.65)] transition duration-300 hover:-translate-y-0.5 hover:bg-copper-700 active:scale-[0.97]"
+              >
+                {locale === "fr" ? "Commander" : "Order"}
+              </Link>
+            </div>
           </nav>
 
-          {/* Right Actions */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-            <div className="hidden items-center sm:flex">
-              <MusicPlayer />
-            </div>
-
-            {/* Subtle language selector */}
-            <div className="hidden items-center gap-1 rounded-full px-2 py-1 text-zinc-600 transition hover:bg-copper-500/10 hover:text-zinc-950 sm:flex">
-              <Globe className="h-4 w-4 stroke-[1.75]" />
-              <select
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as Locale)}
-                aria-label="Langue"
-                className="cursor-pointer bg-transparent py-0.5 pl-0.5 pr-5 text-xs font-semibold focus:outline-none"
-                style={{ backgroundPosition: "right 0.1rem center" }}
-              >
-                {SUPPORTED_LOCALES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <Link
-              href="/compte#favoris"
-              className="relative hidden h-9 w-9 items-center justify-center rounded-full text-zinc-800 transition hover:bg-copper-500/10 hover:text-copper-700 md:inline-flex"
-              aria-label={t.nav.favorites}
-            >
-              <Heart className="h-[18px] w-[18px] stroke-[1.75]" />
-              {favorites.length > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-[#FFF9F5]">
-                  {favorites.length}
-                </span>
-              )}
-            </Link>
-
+          {/* Mobile Right Pill Actions */}
+          <div className="flex items-center gap-1.5 lg:hidden">
             <Link
               href="/compte"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-800 transition hover:bg-copper-500/10 hover:text-copper-700"
-              aria-label={t.nav.account}
-              title={currentUser ? currentUser.fullName : t.nav.account}
+              aria-label={currentUser ? currentUser.fullName : "Mon espace · Se connecter"}
+              title={currentUser ? currentUser.fullName : "Mon espace · Se connecter"}
+              className="relative grid size-10 shrink-0 place-items-center rounded-full bg-white text-zinc-950 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition hover:text-copper-600"
             >
-              <User className="h-[18px] w-[18px] stroke-[1.75]" />
+              <UserRound className="size-[17px]" aria-hidden="true" />
             </Link>
 
             <button
               type="button"
               onClick={() => setCartDrawerOpen(true)}
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-950 transition hover:bg-copper-500/10 hover:text-copper-700"
               aria-label={t.nav.cart}
+              className="relative grid size-10 place-items-center rounded-full bg-white text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5"
             >
-              <ShoppingBag className="h-[18px] w-[18px] stroke-[1.75]" />
+              <ShoppingBag className="size-[17px]" aria-hidden="true" />
               {cartCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-[#FFF9F5]">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">
                   {cartCount}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Ouvrir le menu"
+              aria-expanded={mobileOpen}
+              className="grid size-10 place-items-center rounded-full bg-copper-600 text-white shadow-[0_12px_28px_-10px_rgba(181,98,53,0.65)]"
+            >
+              <Menu className="size-[18px]" aria-hidden="true" />
             </button>
           </div>
         </div>
