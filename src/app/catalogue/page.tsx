@@ -5,7 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
-import { formatPrice } from "@/lib/format";
+import { fcfaToCents } from "@/lib/format";
+
+const MAX_CATALOG_PRICE_FCFA = 50000;
+
+function formatFcfaExact(value: number) {
+  return `${new Intl.NumberFormat("fr-FR").format(Math.round(value)).replace(/[\u00A0\u202F]/g, " ")} FCFA`;
+}
 import { GarmentSize, ProductCategory } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
 
@@ -21,7 +27,7 @@ function CatalogContent() {
   const [colorId, setColorId] = useState<string>("all");
   const [size, setSize] = useState<string>("all");
   const [material, setMaterial] = useState<string>("all");
-  const [maxPriceEur, setMaxPriceEur] = useState<number>(80);
+  const [maxPriceFcfa, setMaxPriceFcfa] = useState<number>(MAX_CATALOG_PRICE_FCFA);
   const [sortBy, setSortBy] = useState<"newest" | "price_asc" | "price_desc">("newest");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -38,7 +44,7 @@ function CatalogContent() {
     colorId !== "all",
     size !== "all",
     material !== "all",
-    maxPriceEur < 80,
+    maxPriceFcfa < MAX_CATALOG_PRICE_FCFA,
     query.trim().length > 0,
   ].filter(Boolean).length;
 
@@ -61,7 +67,7 @@ function CatalogContent() {
       const minPrice = pVariants.length
         ? Math.min(...pVariants.map((v) => v.priceCents))
         : p.basePriceCents;
-      if (minPrice > maxPriceEur * 100) return false;
+      if (minPrice > fcfaToCents(maxPriceFcfa)) return false;
 
       return true;
     });
@@ -80,7 +86,7 @@ function CatalogContent() {
       }
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [products, variants, query, category, colorId, size, material, maxPriceEur, sortBy]);
+  }, [products, variants, query, category, colorId, size, material, maxPriceFcfa, sortBy]);
 
   const resetFilters = () => {
     setQuery("");
@@ -88,7 +94,7 @@ function CatalogContent() {
     setColorId("all");
     setSize("all");
     setMaterial("all");
-    setMaxPriceEur(80);
+    setMaxPriceFcfa(MAX_CATALOG_PRICE_FCFA);
     setSortBy("newest");
   };
 
@@ -116,16 +122,16 @@ function CatalogContent() {
       </div>
 
       {/* Mobile-first Quick Category Strip */}
-      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
         {quickCategories.map((c) => (
           <button
             key={c.id}
             type="button"
             onClick={() => setCategory(c.id)}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${
+            className={`shrink-0 rounded-full px-4.5 py-2 text-xs font-semibold transition ${
               category === c.id
-                ? "bg-zinc-950 text-white"
-                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                ? "bg-copper-600 text-white shadow-[0_8px_18px_-8px_rgba(181,98,53,0.7)]"
+                : "bg-white text-zinc-700 ring-1 ring-copper-500/15 hover:bg-[#FFF9F5] hover:text-copper-700"
             }`}
           >
             {c.label}
@@ -213,31 +219,31 @@ function CatalogContent() {
             <option value="price_desc">{t.catalog.sortPriceDesc}</option>
           </select>
 
-          <div className="flex h-10 items-center justify-between gap-2.5 rounded-xl border border-zinc-300/90 bg-white px-3">
-            <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-700">
-              Max {formatPrice(maxPriceEur * 100, locale)}
+          <div className="flex h-10 items-center justify-between gap-2.5 rounded-xl border border-copper-500/20 bg-[#FFF9F5] px-3">
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-800">
+              Max {formatFcfaExact(maxPriceFcfa)}
             </span>
             <input
               type="range"
-              min={1}
-              max={80}
-              step={1}
-              value={maxPriceEur}
-              onChange={(e) => setMaxPriceEur(Number(e.target.value))}
-              className="h-1.5 w-full max-w-[78px] cursor-pointer accent-zinc-950"
+              min={5000}
+              max={MAX_CATALOG_PRICE_FCFA}
+              step={2500}
+              value={maxPriceFcfa}
+              onChange={(e) => setMaxPriceFcfa(Number(e.target.value))}
+              className="h-1.5 w-full max-w-[78px] cursor-pointer accent-copper-600"
             />
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+        <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-copper-500/10 pt-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setColorId("all")}
-              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition ${
                 colorId === "all"
-                  ? "bg-zinc-950 text-white"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950"
+                  ? "bg-copper-600 text-white shadow-sm"
+                  : "bg-[#FFF9F5] text-zinc-700 ring-1 ring-copper-500/15 hover:text-copper-700"
               }`}
             >
               {locale === "fr" ? "Toutes couleurs" : "All colors"}
@@ -247,10 +253,10 @@ function CatalogContent() {
                 key={c.id}
                 type="button"
                 onClick={() => setColorId(c.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
                   colorId === c.id
-                    ? "border-zinc-950 bg-zinc-950 text-white"
-                    : "border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-400"
+                    ? "border-copper-600 bg-copper-600 text-white shadow-sm"
+                    : "border-copper-500/15 bg-[#FFF9F5] text-zinc-700 hover:border-copper-500/40"
                 }`}
               >
                 <span
@@ -347,8 +353,10 @@ function CatalogContent() {
                   <button
                     type="button"
                     onClick={() => setColorId("all")}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                      colorId === "all" ? "bg-zinc-950 text-white" : "bg-zinc-100 text-zinc-700"
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                      colorId === "all"
+                        ? "bg-copper-600 text-white"
+                        : "bg-[#FFF9F5] text-zinc-700 ring-1 ring-copper-500/15"
                     }`}
                   >
                     Toutes
@@ -358,10 +366,10 @@ function CatalogContent() {
                       key={c.id}
                       type="button"
                       onClick={() => setColorId(c.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                         colorId === c.id
-                          ? "border-zinc-950 bg-zinc-50 text-zinc-950"
-                          : "border-zinc-200 bg-white text-zinc-700"
+                          ? "border-copper-600 bg-copper-600 text-white"
+                          : "border-copper-500/15 bg-[#FFF9F5] text-zinc-700"
                       }`}
                     >
                       <span
@@ -375,17 +383,17 @@ function CatalogContent() {
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase text-zinc-600">
-                  {locale === "fr" ? "Prix maximum :" : "Max price:"} {maxPriceEur} €
+                <label className="text-xs font-bold text-zinc-700">
+                  {locale === "fr" ? "Prix maximum :" : "Max price:"} {formatFcfaExact(maxPriceFcfa)}
                 </label>
                 <input
                   type="range"
-                  min={30}
-                  max={80}
-                  step={5}
-                  value={maxPriceEur}
-                  onChange={(e) => setMaxPriceEur(Number(e.target.value))}
-                  className="mt-2 w-full accent-zinc-950"
+                  min={5000}
+                  max={MAX_CATALOG_PRICE_FCFA}
+                  step={2500}
+                  value={maxPriceFcfa}
+                  onChange={(e) => setMaxPriceFcfa(Number(e.target.value))}
+                  className="mt-2 w-full accent-copper-600"
                 />
               </div>
             </div>
