@@ -23,8 +23,8 @@ export const DICTIONARY = {
       admin: "Back-office",
       cart: "Panier",
       favorites: "Favoris",
-      announcement: "Livraison offerte dès 52 500 FCFA • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
-      announcementShort: "Livraison offerte dès 52 500 FCFA • Flocage Atelier",
+      announcement: "Livraison offerte dès 50 000 FCFA • Flocage Atelier Sur-Mesure • Garanti 30 jours satisfait ou remboursé",
+      announcementShort: "Livraison offerte dès 50 000 FCFA • Flocage Atelier",
     },
     hero: {
       badge: "Maison Textile Africaine {year}",
@@ -33,7 +33,7 @@ export const DICTIONARY = {
         "Coton peigné d'Afrique, coupes oversize 260g et polos d'atelier. Teintes terre & cuivre de Lusaka, Cotonou et Abidjan, avec flocage personnalisé en direct.",
       ctaCatalog: "Explorer le catalogue",
       ctaCustomize: "Personnaliser un tee-shirt",
-      freeShipping: "Livraison offerte dès 52 500 FCFA",
+      freeShipping: "Livraison offerte dès 50 000 FCFA",
     },
     home: {
       collectionsTitle: "Collections & Nouveautés",
@@ -134,8 +134,8 @@ export const DICTIONARY = {
       admin: "Back-office",
       cart: "Cart",
       favorites: "Favorites",
-      announcement: "Free Shipping from 52,500 FCFA • Custom Atelier Print • 30-Day Money-Back Guarantee",
-      announcementShort: "Free Shipping 52,500 FCFA+ • Custom Print",
+      announcement: "Free Shipping from 50,000 FCFA • Custom Atelier Print • 30-Day Money-Back Guarantee",
+      announcementShort: "Free Shipping 50,000 FCFA+ • Custom Print",
     },
     hero: {
       badge: "{year} African Atelier Drop",
@@ -144,7 +144,7 @@ export const DICTIONARY = {
         "Combed African cotton, 260g heavyweight oversize, and piqué polos. Shades inspired by Lusaka, Cotonou, and Abidjan with live custom print.",
       ctaCatalog: "Explore Catalog",
       ctaCustomize: "Customize a T-Shirt",
-      freeShipping: "Free shipping from 52,500 FCFA",
+      freeShipping: "Free shipping from 50,000 FCFA",
     },
     home: {
       collectionsTitle: "Collections & New Arrivals",
@@ -244,8 +244,8 @@ export const DICTIONARY = {
       admin: "Admin",
       cart: "Carrito",
       favorites: "Favoritos",
-      announcement: "Envío gratis desde 52 500 FCFA • Estampado Atelier • Garantía 30 días",
-      announcementShort: "Envío gratis 52 500 FCFA+ • Estampado Atelier",
+      announcement: "Envío gratis desde 50 000 FCFA • Estampado Atelier • Garantía 30 días",
+      announcementShort: "Envío gratis 50 000 FCFA+ • Estampado Atelier",
     },
     hero: {
       badge: "Colección Atelier {year}",
@@ -254,7 +254,7 @@ export const DICTIONARY = {
         "Camisetas clásicas de 210g, oversize de 260g y polos piqué. Elige tu corte, color validado y estampado personalizado en vivo.",
       ctaCatalog: "Explorar catálogo",
       ctaCustomize: "Personalizar camiseta",
-      freeShipping: "Envío gratis desde 52 500 FCFA",
+      freeShipping: "Envío gratis desde 50 000 FCFA",
     },
     home: {
       collectionsTitle: "Colecciones y Novedades",
@@ -352,8 +352,8 @@ export const DICTIONARY = {
       admin: "Admin",
       cart: "Carrinho",
       favorites: "Favoritos",
-      announcement: "Envio grátis a partir de 52 500 FCFA • Estampa Atelier • Garantia 30 dias",
-      announcementShort: "Envio grátis 52 500 FCFA+ • Estampa Atelier",
+      announcement: "Envio grátis a partir de 50 000 FCFA • Estampa Atelier • Garantia 30 dias",
+      announcementShort: "Envio grátis 50 000 FCFA+ • Estampa Atelier",
     },
     hero: {
       badge: "Coleção Atelier {year}",
@@ -362,7 +362,7 @@ export const DICTIONARY = {
         "T-shirts clássicas 210g, oversize pesada 260g e polos piqué. Escolha o corte, a cor validada e personalize ao vivo.",
       ctaCatalog: "Explorar catálogo",
       ctaCustomize: "Personalizar t-shirt",
-      freeShipping: "Envio grátis a partir de 52 500 FCFA",
+      freeShipping: "Envio grátis a partir de 50 000 FCFA",
     },
     home: {
       collectionsTitle: "Coleções e Novidades",

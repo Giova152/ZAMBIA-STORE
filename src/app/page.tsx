@@ -160,7 +160,7 @@ export default function HomePage() {
           {[
             {
               icon: Truck,
-              title: locale === "fr" ? "Livraison offerte dès 52 500 FCFA" : "Free shipping 52,500 FCFA+",
+              title: locale === "fr" ? "Livraison offerte dès 50 000 FCFA" : "Free shipping 50,000 FCFA+",
               sub: locale === "fr" ? "Afrique de l'Ouest, Centrale & Diaspora" : "Africa & International tracking",
             },
             {

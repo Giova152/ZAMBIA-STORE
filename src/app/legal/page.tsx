@@ -44,12 +44,12 @@ export default function LegalPage() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-obsidian-700">
           {isFr
-            ? "La livraison standard est offerte dès 52 500 FCFA d'achat (3 200 FCFA en dessous). Chaque pièce est confectionnée à la demande dans notre atelier ; les délais d'expédition et de livraison applicables à votre destination sont confirmés par e-mail à la validation de la commande, avec un numéro de suivi lorsque le colis est expédié."
+            ? "La livraison standard est offerte dès 50 000 FCFA d'achat (2 000 FCFA en dessous). Chaque pièce est confectionnée à la demande dans notre atelier ; les délais d'expédition et de livraison applicables à votre destination sont confirmés par e-mail à la validation de la commande, avec un numéro de suivi lorsque le colis est expédié."
             : isEs
-            ? "El envío estándar es gratuito a partir de 52 500 FCFA (3 200 FCFA por debajo). Cada pieza se confecciona bajo pedido en nuestro taller; los plazos de expedición y entrega para su destino se confirman por correo electrónico al validar el pedido, con número de seguimiento."
+            ? "El envío estándar es gratuito a partir de 50 000 FCFA (2 000 FCFA por debajo). Cada pieza se confecciona bajo pedido en nuestro taller; los plazos de expedición y entrega para su destino se confirman por correo electrónico al validar el pedido, con número de seguimiento."
             : isPt
-            ? "O envio padrão é gratuito a partir de 52 500 FCFA (3 200 FCFA abaixo). Cada peça é confecionada por encomenda no nosso atelier; os prazos de expedição e entrega para o seu destino são confirmados por e-mail na validação da encomenda, com número de seguimento."
-            : "Standard shipping is free from 52,500 FCFA (3,200 FCFA below). Each piece is made to order in our atelier; shipping and delivery times for your destination are confirmed by email when your order is validated, together with a tracking number once dispatched."}
+            ? "O envio padrão é gratuito a partir de 50 000 FCFA (2 000 FCFA abaixo). Cada peça é confecionada por encomenda no nosso atelier; os prazos de expedição e entrega para o seu destino são confirmados por e-mail na validação da encomenda, com número de seguimento."
+            : "Standard shipping is free from 50,000 FCFA (2,000 FCFA below). Each piece is made to order in our atelier; shipping and delivery times for your destination are confirmed by email when your order is validated, together with a tracking number once dispatched."}
         </p>
       </section>
 

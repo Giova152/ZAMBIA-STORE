@@ -45,6 +45,26 @@ export default function RootLayout({
         <link rel="preload" as="image" href="/images/hero-zambia.jpg" fetchPriority="high" />
         <link rel="dns-prefetch" href="https://js.stripe.com" />
         <link rel="dns-prefetch" href="https://api.stripe.com" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "ClothingStore",
+              name: "ZAMBIA STORE",
+              url: "https://zambia-store-one.vercel.app",
+              description:
+                "Maison textile africaine : tee-shirts classiques, oversize 260 g/m², polos d'atelier et flocage sur-mesure en FCFA (XOF).",
+              currenciesAccepted: "XOF, EUR",
+              paymentAccepted: "Mobile Money, Credit Card, Bank Transfer",
+              address: {
+                "@type": "PostalAddress",
+                addressLocality: "Cotonou",
+                addressCountry: "BJ",
+              },
+            }),
+          }}
+        />
       </head>
       <body className="flex min-h-screen flex-col font-sans">
         <StoreProvider>
