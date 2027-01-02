@@ -4,7 +4,11 @@ export type Country = {
   nameEn: string;
 };
 
-export const COUNTRIES: Country[] = [
+const PRIORITY_AFRICAN_CODES = new Set([
+  "BJ", "CI", "TG", "SN", "CM", "ML", "BF", "NE", "GA", "CG", "CD", "GN", "ZM", "GH", "NG", "MA", "TN", "DZ",
+]);
+
+const RAW_COUNTRIES: Country[] = [
   { code: "AF", nameFr: "Afghanistan", nameEn: "Afghanistan" },
   { code: "ZA", nameFr: "Afrique du Sud", nameEn: "South Africa" },
   { code: "AL", nameFr: "Albanie", nameEn: "Albania" },
@@ -198,6 +202,11 @@ export const COUNTRIES: Country[] = [
   { code: "PF", nameFr: "Polynésie française", nameEn: "French Polynesia" },
   { code: "NC", nameFr: "Nouvelle-Calédonie", nameEn: "New Caledonia" },
   { code: "WF", nameFr: "Wallis-et-Futuna", nameEn: "Wallis and Futuna" },
+];
+
+export const COUNTRIES: Country[] = [
+  ...RAW_COUNTRIES.filter((c) => PRIORITY_AFRICAN_CODES.has(c.code)),
+  ...RAW_COUNTRIES.filter((c) => !PRIORITY_AFRICAN_CODES.has(c.code)),
 ];
 
 export function getCountryName(code: string, locale: string): string {

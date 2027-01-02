@@ -27,10 +27,10 @@ export const DICTIONARY = {
       announcementShort: "Livraison offerte dès 52 500 FCFA • Flocage Atelier",
     },
     hero: {
-      badge: "Vestiaire Atelier {year}",
-      title: "Le vestiaire pensé pour durer.",
+      badge: "Maison Textile Africaine {year}",
+      title: "Le coton africain taillé pour durer.",
       subtitle:
-        "Tee-shirts classiques 210g, oversize lourd 260g et polos piqués. Choisissez votre coupe, votre coloris validé et ajoutez votre flocage personnalisé en direct.",
+        "Coton peigné d'Afrique, coupes oversize 260g et polos d'atelier. Teintes terre & cuivre de Lusaka, Cotonou et Abidjan, avec flocage personnalisé en direct.",
       ctaCatalog: "Explorer le catalogue",
       ctaCustomize: "Personnaliser un tee-shirt",
       freeShipping: "Livraison offerte dès 52 500 FCFA",
@@ -138,10 +138,10 @@ export const DICTIONARY = {
       announcementShort: "Free Shipping 52,500 FCFA+ • Custom Print",
     },
     hero: {
-      badge: "{year} Atelier Drop",
-      title: "The wardrobe built to last.",
+      badge: "{year} African Atelier Drop",
+      title: "African cotton tailored to last.",
       subtitle:
-        "210g classic tees, 260g heavyweight oversize, and piqué polos. Pick your fit, validated shade, and live custom print.",
+        "Combed African cotton, 260g heavyweight oversize, and piqué polos. Shades inspired by Lusaka, Cotonou, and Abidjan with live custom print.",
       ctaCatalog: "Explore Catalog",
       ctaCustomize: "Customize a T-Shirt",
       freeShipping: "Free shipping from 52,500 FCFA",

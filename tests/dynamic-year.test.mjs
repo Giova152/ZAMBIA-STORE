@@ -46,6 +46,6 @@ test("visible editorial years are computed dynamically", () => {
   assert.doesNotMatch(footer, /new Date\(\)\.getFullYear\(\)/);
 
   const seed = read("src/lib/seed-data.ts");
-  assert.match(seed, /heroBadgeFr: "Vestiaire Atelier \{year\}"/);
-  assert.doesNotMatch(seed, /heroBadgeFr: "Vestiaire Atelier 2026"/);
+  assert.match(seed, /heroBadgeFr: "Maison Textile Africaine \{year\}"/);
+  assert.doesNotMatch(seed, /heroBadgeFr: "Maison Textile Africaine 2026"/);
 });
