@@ -367,7 +367,7 @@ export function Navbar() {
                       : "text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >
-                  <User className="h-4 w-4 shrink-0 stroke-[1.75]" />
+                  <UserRound className="h-4 w-4 shrink-0 stroke-[1.75]" />
                   <span className="truncate">
                     {currentUser ? currentUser.fullName : t.nav.account}
                   </span>
