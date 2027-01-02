@@ -12,6 +12,7 @@ import { getDict } from "@/lib/i18n";
 import { formatDynamicYear, useCurrentYear } from "@/lib/year";
 import { ProductCategory } from "@/types/store";
 import { ProductCard } from "@/components/ProductCard";
+import { NewsletterBanner } from "@/components/NewsletterBanner";
 
 export default function HomePage() {
   const {
@@ -436,6 +437,9 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Newsletter Banner — Editorial CTA */}
+      <NewsletterBanner />
     </div>
   );
 }
