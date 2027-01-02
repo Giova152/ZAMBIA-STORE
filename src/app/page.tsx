@@ -3,12 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowRight,
   RefreshCw,
-  RotateCcw,
-  Scissors,
-  ShieldCheck,
-  Truck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { getDict } from "@/lib/i18n";
@@ -98,100 +95,141 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Full-Bleed Editorial Hero */}
-      <section className="relative overflow-hidden bg-zinc-950 text-white">
-        <div className="absolute inset-0">
-          <img
-            src="/images/hero-zambia.jpg"
-            alt={`ZAMBIA STORE Collection ${year}`}
-            loading="eager"
-            width="1200"
-            height="800"
-            className="h-full w-full object-cover object-center opacity-70"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/90 via-zinc-950/60 to-transparent" />
-        </div>
+      {/* Warm Editorial African Hero — inspiré de chancelleamoussou.com */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#FFF4EE] via-[#FDF0E7] to-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-72 -top-56 hidden size-[58rem] rounded-full bg-[#FBE6D8]/60 lg:block"
+        />
 
-        <div className="relative mx-auto flex min-h-[430px] max-w-7xl items-end px-4 pb-14 pt-12 sm:min-h-0 sm:items-center sm:px-6 sm:py-24 lg:py-28">
-          <div className="w-full max-w-xl">
-            <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white backdrop-blur-md sm:text-[11px]">
-              {formatDynamicYear(
-                locale === "fr" ? settings.heroBadgeFr : t.hero.badge,
-                year
-              )}
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-32 pt-10 sm:px-6 sm:pb-36 sm:pt-14 lg:grid-cols-[1.08fr_0.92fr] lg:pb-44 lg:pt-16">
+          <div className="max-w-xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-copper-700 shadow-[0_10px_28px_-10px_rgba(45,25,15,0.16)]">
+              <span className="h-2 w-2 rounded-full bg-copper-600" />
+              <span>
+                {formatDynamicYear(
+                  locale === "fr" ? settings.heroBadgeFr : t.hero.badge,
+                  year
+                )}
+              </span>
             </div>
 
-            <h1 className="mt-4 font-display text-3xl font-bold uppercase leading-[1.05] tracking-tight sm:mt-5 sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 font-display text-3xl font-bold leading-[1.08] tracking-tight text-zinc-950 sm:text-5xl lg:text-[3.35rem]">
               {formatDynamicYear(
                 locale === "fr" ? settings.heroTitleFr : t.hero.title,
                 year
               )}
             </h1>
 
-            <p className="mt-3 text-sm leading-relaxed text-zinc-200 sm:mt-4 sm:text-base">
+            <p className="mt-5 max-w-lg text-sm leading-relaxed text-zinc-600 sm:text-base">
               {formatDynamicYear(
                 locale === "fr" ? settings.heroSubtitleFr : t.hero.subtitle,
                 year
               )}
             </p>
 
-            <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-3">
-              <Link
-                href="/produit/tee-shirt-oversize-kafue-heavy"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-xs font-extrabold uppercase tracking-wide text-zinc-950 transition active:scale-[0.98] hover:bg-copper-500 hover:text-white sm:text-sm"
-              >
-                {locale === "fr" ? "Configurer le Kafue 260g" : "Configure Kafue 260g"}
-              </Link>
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:flex sm:flex-wrap sm:gap-4">
               <Link
                 href="/catalogue"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-xs font-bold uppercase tracking-wide text-white backdrop-blur-sm transition active:scale-[0.98] hover:bg-white hover:text-zinc-950 sm:text-sm"
+                className="btn-primary h-12 px-4 text-xs sm:h-14 sm:px-8 sm:text-[15px]"
               >
                 {t.hero.ctaCatalog}
                 <ArrowRight className="h-4 w-4" />
               </Link>
+              <Link
+                href="/produit/tee-shirt-oversize-kafue-heavy"
+                className="btn-secondary h-12 px-4 text-xs sm:h-14 sm:px-8 sm:text-[15px]"
+              >
+                {locale === "fr" ? "Configurer le Kafue 260g" : "Configure Kafue 260g"}
+              </Link>
             </div>
+
+            <a
+              href="#decouvrir"
+              className="mt-12 hidden items-center gap-2 text-xs font-medium text-zinc-500 transition-colors hover:text-copper-600 lg:inline-flex"
+            >
+              <ArrowDown className="h-4 w-4 animate-bounce text-copper-600" />
+              {locale === "fr" ? "Défiler pour explorer" : "Scroll to explore"}
+            </a>
+          </div>
+
+          {/* Médaillon circulaire signature */}
+          <div className="relative mx-auto aspect-square w-[82%] max-w-[440px] sm:w-full">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-[9%] rounded-full border border-copper-500/15 sm:-inset-[13%]"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute -inset-[4%] rounded-full border border-white"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-[8%] translate-y-6 rounded-full bg-copper-500/25 blur-3xl"
+            />
+            <div className="relative h-full w-full rounded-full bg-gradient-to-br from-[#F7D7C4] via-copper-500 to-[#4E2311] p-2.5 shadow-[0_38px_76px_-28px_rgba(148,72,31,0.5)] sm:p-3">
+              <div className="relative h-full w-full overflow-hidden rounded-full bg-[#FBEAE0]">
+                <img
+                  src="/images/hero-zambia.jpg"
+                  alt={`ZAMBIA STORE Collection ${year}`}
+                  loading="eager"
+                  width="1200"
+                  height="800"
+                  className="h-full w-full object-cover object-center"
+                />
+              </div>
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute -right-4 top-1/2 h-2.5 w-2.5 rounded-full bg-copper-600 sm:-right-8 sm:h-3 sm:w-3"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute left-4 top-3 h-2 w-2 rounded-full bg-copper-500/60"
+            />
           </div>
         </div>
       </section>
 
-      {/* Architectural Trust Strip */}
-      <section className="relative z-10 mx-auto -mt-6 max-w-7xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.16)] backdrop-blur-md lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">
-          {[
-            {
-              icon: Truck,
-              title: locale === "fr" ? "Livraison offerte dès 50 000 FCFA" : "Free shipping 50,000 FCFA+",
-              sub: locale === "fr" ? "Afrique de l'Ouest, Centrale & Diaspora" : "Africa & International tracking",
-            },
-            {
-              icon: Scissors,
-              title: locale === "fr" ? "Flocage sur-mesure" : "Custom atelier print",
-              sub: locale === "fr" ? "Nom, numéro & écusson" : "Name, number & patch",
-            },
-            {
-              icon: RotateCcw,
-              title: locale === "fr" ? "Garanti 30 jours" : "30-day guarantee",
-              sub: locale === "fr" ? "Satisfait ou remboursé" : "Money-back guarantee",
-            },
-            {
-              icon: ShieldCheck,
-              title: locale === "fr" ? "Paiement sécurisé" : "Secure checkout",
-              sub: locale === "fr" ? "Mobile Money (MoMo), Carte & Virement" : "Mobile Money, Card & Transfer",
-            },
-          ].map((item, idx) => (
-            <div
-              key={item.title}
-              className={`flex items-center gap-3.5 px-4 py-4 sm:px-6 sm:py-5 ${
-                idx < 2 ? "border-b border-zinc-100 lg:border-b-0" : ""
-              } ${idx % 2 === 0 ? "border-r border-zinc-100 lg:border-r-0" : ""}`}
-            >
-              <item.icon className="h-5 w-5 shrink-0 stroke-[1.6] text-copper-600" />
-              <div className="min-w-0 leading-snug">
-                <p className="text-[11px] font-semibold text-zinc-950 sm:text-xs">{item.title}</p>
-                <p className="mt-0.5 text-[10px] text-zinc-500 sm:text-[11px]">{item.sub}</p>
+      {/* Bandeau dégradé superposé (Chiffres & Engagements Afrique) */}
+      <section id="decouvrir" className="relative z-10 mx-auto -mt-20 max-w-7xl px-4 sm:-mt-24 sm:px-6">
+        <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-copper-600 via-[#9C4720] to-[#3B190E] px-4 py-6 text-white shadow-[0_28px_60px_-24px_rgba(148,72,31,0.65)] sm:rounded-[34px] sm:px-8 sm:py-9 lg:px-12">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-white/10"
+          />
+          <dl className="relative grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-6">
+            {[
+              {
+                val: "50 000 FCFA+",
+                label: locale === "fr" ? "Livraison offerte" : "Free shipping",
+              },
+              {
+                val: "260 g/m²",
+                label: locale === "fr" ? "Coton africain lourd" : "Heavyweight cotton",
+              },
+              {
+                val: "MoMo & CB",
+                label: locale === "fr" ? "FeexPay XOF & Stripe" : "FeexPay XOF & Stripe",
+              },
+              {
+                val: "30 jours",
+                label: locale === "fr" ? "Satisfait ou remboursé" : "Money-back guarantee",
+              },
+            ].map((stat) => (
+              <div
+                key={stat.val}
+                className="min-w-0 rounded-3xl bg-white/15 px-3 py-4 text-center backdrop-blur transition duration-300 hover:-translate-y-1 hover:bg-white/25 sm:px-4 sm:py-5"
+              >
+                <dd className="text-lg font-bold tracking-tight sm:text-2xl lg:text-[26px]">
+                  {stat.val}
+                </dd>
+                <dt className="mt-1 text-[11px] text-white/85 sm:text-xs">
+                  {stat.label}
+                </dt>
               </div>
-            </div>
-          ))}
+            ))}
+          </dl>
         </div>
       </section>
 

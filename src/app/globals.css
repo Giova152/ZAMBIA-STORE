@@ -23,9 +23,9 @@
 
   body {
     @apply text-zinc-950 antialiased overflow-x-hidden selection:bg-copper-500 selection:text-white;
-    background-color: #f6f3ee;
+    background-color: #fff6f1;
     background-image:
-      linear-gradient(180deg, rgba(250, 248, 245, 0.72) 0%, rgba(246, 243, 238, 0.84) 100%),
+      linear-gradient(180deg, rgba(255, 246, 241, 0.88) 0%, rgba(250, 244, 238, 0.94) 100%),
       url("/images/bg-studio-light.jpg");
     background-size: cover;
     background-position: center top;
@@ -63,15 +63,15 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-3 text-sm font-bold tracking-wide text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] transition active:scale-[0.98] hover:bg-emeraldBrand-700 focus:outline-none focus:ring-2 focus:ring-zinc-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-copper-600 px-6 py-3 text-sm font-bold tracking-wide text-white shadow-[0_12px_28px_-8px_rgba(178,90,42,0.5)] transition duration-300 active:scale-[0.98] hover:-translate-y-0.5 hover:bg-copper-700 focus:outline-none focus:ring-2 focus:ring-copper-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-300/80 bg-white/85 px-4 py-2.5 text-sm font-semibold text-zinc-950 backdrop-blur-md transition active:scale-[0.98] hover:border-zinc-950 hover:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-950/20 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white/95 px-5 py-2.5 text-sm font-semibold text-zinc-950 shadow-sm backdrop-blur-md transition duration-300 active:scale-[0.98] hover:-translate-y-0.5 hover:border-copper-500 hover:text-copper-700 focus:outline-none focus:ring-2 focus:ring-copper-500/20 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .card-surface {
-    @apply rounded-2xl border border-white/80 bg-white/90 shadow-[0_16px_40px_-16px_rgba(15,15,18,0.14)] backdrop-blur-md;
+    @apply rounded-3xl border border-white/90 bg-white/95 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.1)] backdrop-blur-md;
   }
 
   .input-field {
