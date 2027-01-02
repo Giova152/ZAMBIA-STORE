@@ -59,23 +59,15 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-copper-500/10 bg-[#FFF9F5]/85 backdrop-blur-xl">
-        {/* Fine warm announcement strip */}
-        <div className="bg-[#3B190E] px-4 py-1.5 text-center text-[10px] font-medium tracking-[0.16em] text-[#FCEBE1] uppercase">
-          <span className="sm:hidden">{t.nav.announcementShort}</span>
-          <span className="hidden sm:inline">
-            {locale === "fr" ? settings.announcementFr : settings.announcementEn || t.nav.announcement}
-          </span>
-        </div>
-
-        {/* Main luxury header bar */}
-        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-16 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-copper-500/10 bg-[#FFF9F5]/90 backdrop-blur-xl">
+        {/* Main editorial header bar */}
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-[72px] sm:px-6">
           {/* Left: Mobile menu toggle */}
           <div className="flex items-center lg:hidden">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-zinc-950 transition hover:bg-zinc-100"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-950 transition hover:bg-copper-500/10"
               aria-label="Ouvrir le menu"
             >
               <Menu className="h-5 w-5 stroke-[1.75]" />
@@ -90,42 +82,42 @@ export function Navbar() {
             <BrandLogo storeName={settings.storeName} variant="dark" compact />
           </Link>
 
-          {/* Center Desktop Navigation — airy, borderless, hairline underline on active */}
-          <nav aria-label="Navigation principale" className="hidden items-center gap-8 lg:flex">
+          {/* Center Desktop Navigation — clean editorial links */}
+          <nav aria-label="Navigation principale" className="hidden items-center gap-7 lg:flex">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative py-1 text-[11px] font-semibold uppercase tracking-[0.18em] transition ${
-                    active ? "text-zinc-950" : "text-zinc-500 hover:text-zinc-950"
+                  className={`relative py-1.5 text-[13px] font-medium transition ${
+                    active ? "font-semibold text-copper-700" : "text-zinc-600 hover:text-zinc-950"
                   }`}
                 >
                   {link.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-zinc-950" />
+                    <span className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-copper-600" />
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right Minimalist Actions (borderless, crisp luxury icons) */}
-          <div className="flex items-center justify-end gap-3 sm:gap-4">
+          {/* Right Actions */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2">
             <div className="hidden items-center sm:flex">
               <MusicPlayer />
             </div>
 
-            {/* Subtle language selector with real Globe icon */}
-            <div className="hidden items-center gap-1 text-zinc-600 transition hover:text-zinc-950 sm:flex">
+            {/* Subtle language selector */}
+            <div className="hidden items-center gap-1 rounded-full px-2 py-1 text-zinc-600 transition hover:bg-copper-500/10 hover:text-zinc-950 sm:flex">
               <Globe className="h-4 w-4 stroke-[1.75]" />
               <select
                 value={locale}
                 onChange={(e) => setLocale(e.target.value as Locale)}
                 aria-label="Langue"
-                className="cursor-pointer bg-transparent py-1 pl-0.5 pr-6 text-[11px] font-semibold uppercase tracking-[0.14em] focus:outline-none"
-                style={{ backgroundPosition: "right 0.15rem center" }}
+                className="cursor-pointer bg-transparent py-0.5 pl-0.5 pr-5 text-xs font-semibold focus:outline-none"
+                style={{ backgroundPosition: "right 0.1rem center" }}
               >
                 {SUPPORTED_LOCALES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -137,12 +129,12 @@ export function Navbar() {
 
             <Link
               href="/compte#favoris"
-              className="relative hidden text-zinc-800 transition hover:text-copper-600 md:inline-flex"
+              className="relative hidden h-9 w-9 items-center justify-center rounded-full text-zinc-800 transition hover:bg-copper-500/10 hover:text-copper-700 md:inline-flex"
               aria-label={t.nav.favorites}
             >
               <Heart className="h-[18px] w-[18px] stroke-[1.75]" />
               {favorites.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-[#FFF9F5]">
                   {favorites.length}
                 </span>
               )}
@@ -150,7 +142,7 @@ export function Navbar() {
 
             <Link
               href="/compte"
-              className="inline-flex items-center gap-1.5 text-zinc-800 transition hover:text-copper-600"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-800 transition hover:bg-copper-500/10 hover:text-copper-700"
               aria-label={t.nav.account}
               title={currentUser ? currentUser.fullName : t.nav.account}
             >
@@ -160,12 +152,12 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setCartDrawerOpen(true)}
-              className="relative inline-flex items-center text-zinc-950 transition hover:text-copper-600"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-950 transition hover:bg-copper-500/10 hover:text-copper-700"
               aria-label={t.nav.cart}
             >
               <ShoppingBag className="h-[18px] w-[18px] stroke-[1.75]" />
               {cartCount > 0 && (
-                <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-950 px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-[#FFF9F5]">
                   {cartCount}
                 </span>
               )}
