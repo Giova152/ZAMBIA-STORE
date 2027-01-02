@@ -310,33 +310,30 @@ export default function HomePage() {
       </section>
 
       {/* Validated Design Rotation — Section éditoriale chaleureuse */}
-      <section className="mt-12 border-y border-copper-500/10 bg-gradient-to-b from-[#FDF3EC] to-[#FFF9F5] py-16">
+      <section className="mt-12 border-y border-copper-500/10 bg-gradient-to-b from-[#FDF3EC] to-[#FFF9F5] py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold text-copper-700 shadow-xs">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold text-copper-700 ring-1 ring-copper-500/15">
                 <span className="h-1.5 w-1.5 rounded-full bg-copper-600" />
-                Print on Demand • Sélection dynamique
+                Atelier Print on Demand
               </span>
-              <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+              <h2 className="mt-2.5 font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
                 {t.home.designsTitle}
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-zinc-600">{t.home.designsSub}</p>
+              <p className="mt-1 text-sm text-zinc-600">{t.home.designsSub}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setRotationOffset((n) => n + 1)}
-                className="btn-secondary py-2 text-xs"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                {t.home.refreshSelection}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setRotationOffset((n) => n + 1)}
+              className="btn-secondary shrink-0 py-2 text-xs"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {t.home.refreshSelection}
+            </button>
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-500">{t.home.prefLabel}</span>
             <button
               type="button"
               onClick={() => setPreferredCategory(null)}
@@ -364,14 +361,9 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {recommendedDesigns.map((product) => (
-              <div
-                key={product.id}
-                className="rounded-3xl border border-white bg-white p-3.5 text-zinc-950 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.12)]"
-              >
-                <ProductCard product={product} />
-              </div>
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </div>

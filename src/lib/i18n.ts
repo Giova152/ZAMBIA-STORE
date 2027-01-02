@@ -41,7 +41,7 @@ export const DICTIONARY = {
       viewAll: "Voir tout le catalogue",
       designsTitle: "Sélection de designs validés",
       designsSub:
-        "Rotation issue uniquement de notre catalogue de créations validées — adaptée à vos préférences explicites.",
+        "Éditions exclusives imprimées à la demande, adaptées à vos préférences.",
       refreshSelection: "Voir d'autres créations",
       clearPrefs: "Effacer mes préférences",
       prefLabel: "Votre préférence affichée :",
