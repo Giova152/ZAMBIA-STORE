@@ -14,13 +14,13 @@ export async function GET(req: NextRequest) {
   const country = COUNTRIES.find((c) => c.code === countryCode);
 
   return NextResponse.json({
-    code: country?.code || "FR",
+    code: country?.code || "BJ",
     name: country
       ? isFr
         ? country.nameFr
         : country.nameEn
       : isFr
-      ? "France"
-      : "France",
+      ? "Bénin"
+      : "Benin",
   });
 }

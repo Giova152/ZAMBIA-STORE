@@ -8,16 +8,27 @@ const LOCALE_INTL: Record<Locale, string> = {
 };
 
 export const STRIPE_MIN_AMOUNT_CENTS = 50;
+export const EUR_TO_XOF_RATE = 655.957;
 
 export function getStripeChargeCents(amountCents: number): number {
   return Math.max(STRIPE_MIN_AMOUNT_CENTS, Math.round(amountCents));
 }
 
-export function formatPrice(cents: number, locale: Locale = "fr"): string {
-  return new Intl.NumberFormat(LOCALE_INTL[locale] || "fr-FR", {
-    style: "currency",
-    currency: "EUR",
-  }).format(cents / 100);
+export function centsToFcfa(cents: number): number {
+  if (!Number.isFinite(cents) || cents <= 0) return 0;
+  const raw = (cents / 100) * EUR_TO_XOF_RATE;
+  const rounded = Math.round(raw / 5) * 5;
+  return Math.max(5, rounded);
+}
+
+export function fcfaToCents(fcfa: number): number {
+  if (!Number.isFinite(fcfa) || fcfa <= 0) return 0;
+  return Math.round((fcfa / EUR_TO_XOF_RATE) * 100);
+}
+
+export function formatPrice(cents: number, _locale: Locale = "fr"): string {
+  const fcfa = centsToFcfa(cents);
+  return `${new Intl.NumberFormat("fr-FR").format(fcfa)} FCFA`;
 }
 
 export function formatDate(iso: string, locale: Locale = "fr"): string {

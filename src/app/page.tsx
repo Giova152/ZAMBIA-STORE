@@ -160,8 +160,8 @@ export default function HomePage() {
           {[
             {
               icon: Truck,
-              title: locale === "fr" ? "Livraison offerte dès 80 €" : "Free shipping €80+",
-              sub: locale === "fr" ? "Suivi inclus sur chaque colis" : "Tracking on every parcel",
+              title: locale === "fr" ? "Livraison offerte dès 52 500 FCFA" : "Free shipping 52,500 FCFA+",
+              sub: locale === "fr" ? "Afrique de l'Ouest, Centrale & Diaspora" : "Africa & International tracking",
             },
             {
               icon: Scissors,
@@ -176,7 +176,7 @@ export default function HomePage() {
             {
               icon: ShieldCheck,
               title: locale === "fr" ? "Paiement sécurisé" : "Secure checkout",
-              sub: locale === "fr" ? "Carte, Mobile Money & virement" : "Card, Mobile Money & transfer",
+              sub: locale === "fr" ? "Mobile Money (MoMo), Carte & Virement" : "Mobile Money, Card & Transfer",
             },
           ].map((item, idx) => (
             <div
