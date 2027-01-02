@@ -412,17 +412,17 @@ export default function HomePage() {
                 <Link
                   key={post.id}
                   href={`/blog/${post.slug}`}
-                  className="group flex flex-col"
+                  className="group flex flex-col rounded-3xl border border-white bg-white p-4 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.12)] ring-1 ring-copper-500/10 transition duration-300 hover:-translate-y-1"
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#F4F4F5] ring-1 ring-black/5">
+                  <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#FDF3EC]">
                     <img
                       src={coverSrc}
                       alt={content.title}
                       className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
                     />
                   </div>
-                  <div className="mt-3.5 flex items-center gap-2 text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.12em] text-zinc-900">
+                  <div className="mt-4 flex items-center gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF3EC] px-2.5 py-0.5 font-semibold capitalize text-copper-700">
                       <span
                         className="h-1.5 w-1.5 rounded-full"
                         style={{ backgroundColor: post.coverAccent }}
@@ -432,7 +432,7 @@ export default function HomePage() {
                     <span className="text-zinc-300">·</span>
                     <span className="text-zinc-500">{post.readingTimeMin} min</span>
                   </div>
-                  <h3 className="mt-1.5 font-display text-base font-bold leading-snug text-zinc-950 transition group-hover:text-copper-600">
+                  <h3 className="mt-2 font-display text-base font-bold leading-snug text-zinc-950 transition group-hover:text-copper-600">
                     {content.title}
                   </h3>
                   <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-zinc-600">
