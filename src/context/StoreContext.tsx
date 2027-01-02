@@ -117,14 +117,47 @@ const DEMO_USERS: Record<"client" | "content_manager" | "admin", StoreUser> = {
   },
 };
 
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+
 const STORAGE_KEYS = {
   locale: "zmb_locale_v1",
   cart: "zmb_cart_v1",
   favorites: "zmb_favorites_v1",
   user: "zmb_user_v1",
+  lastActivity: "zmb_last_activity_v1",
   prefCat: "zmb_pref_category_v1",
   catalogCache: "zmb_catalog_cache_v1",
 };
+
+function touchUserActivity() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.lastActivity, String(Date.now()));
+  } catch {}
+}
+
+function isInactivityExpired(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.lastActivity);
+    if (!raw) return false;
+    const ts = Number(raw);
+    return Number.isFinite(ts) && Date.now() - ts > INACTIVITY_TIMEOUT_MS;
+  } catch {
+    return false;
+  }
+}
+
+function clearAuthStorage() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.user);
+    localStorage.removeItem(STORAGE_KEYS.lastActivity);
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("fr");
@@ -243,7 +276,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const savedUser = localStorage.getItem(STORAGE_KEYS.user);
       if (savedUser && !getSupabaseBrowserClient()) {
-        setCurrentUser(JSON.parse(savedUser));
+        if (isInactivityExpired()) {
+          clearAuthStorage();
+        } else {
+          setCurrentUser(JSON.parse(savedUser));
+          touchUserActivity();
+        }
       }
 
       const savedPref = localStorage.getItem(STORAGE_KEYS.prefCat) as ProductCategory | null;
@@ -264,6 +302,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     let mounted = true;
+
+    if (isInactivityExpired()) {
+      sb.auth.signOut({ scope: "local" }).catch(() => undefined);
+      clearAuthStorage();
+      setCurrentUser(null);
+      setAuthLoading(false);
+      return;
+    }
 
     // Lien de réinitialisation : Supabase renvoie l'utilisateur sur /compte
     // avec #type=recovery (ou ?type=recovery). On force l'écran nouveau mot de passe.
@@ -644,6 +690,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (data.user) {
           setCurrentUser(data.user);
+          touchUserActivity();
           try {
             localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
           } catch {}
@@ -722,6 +769,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (data.user) {
           setCurrentUser(data.user);
+          touchUserActivity();
           try {
             localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(data.user));
           } catch {}
@@ -920,6 +968,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         fullName: customName?.trim() || base.fullName,
       };
       setCurrentUser(user);
+      touchUserActivity();
       try {
         localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
       } catch {}
@@ -930,15 +979,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     const sb = getSupabaseBrowserClient();
     if (sb) {
-      sb.auth.signOut().catch(() => undefined);
+      sb.auth.signOut({ scope: "local" }).catch(() => undefined);
     }
     setCurrentUser(null);
     setPasswordRecovery(false);
+    clearAuthStorage();
     try {
-      localStorage.removeItem(STORAGE_KEYS.user);
       window.history.replaceState(null, "", window.location.pathname);
     } catch {}
   }, []);
+
+  // Déconnexion automatique après 30 minutes d'inactivité
+  useEffect(() => {
+    if (!hydrated || !currentUser) return;
+
+    if (isInactivityExpired()) {
+      logout();
+      return;
+    }
+
+    let lastWrite = Date.now();
+    touchUserActivity();
+
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastWrite > 30_000) {
+        lastWrite = now;
+        touchUserActivity();
+      }
+    };
+
+    const onVisibilityOrInterval = () => {
+      if (document.visibilityState === "hidden") return;
+      if (isInactivityExpired()) {
+        logout();
+      }
+    };
+
+    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("keydown", onActivity, { passive: true });
+    window.addEventListener("scroll", onActivity, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityOrInterval);
+    const interval = window.setInterval(() => {
+      if (isInactivityExpired()) logout();
+    }, 30_000);
+
+    return () => {
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("scroll", onActivity);
+      document.removeEventListener("visibilitychange", onVisibilityOrInterval);
+      window.clearInterval(interval);
+    };
+  }, [hydrated, currentUser, logout]);
 
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.quantity, 0), [cart]);
   const cartSubtotalCents = useMemo(
