@@ -211,12 +211,12 @@ export function Navbar() {
                 type="button"
                 onClick={() => setCartDrawerOpen(true)}
                 aria-label={t.nav.cart}
-                className="relative inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-[13px] font-medium text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:text-copper-700 active:scale-[0.97]"
+                className="relative inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-4 text-[13px] font-semibold text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:text-copper-700 active:scale-[0.97]"
               >
-                <ShoppingBag className="size-4" aria-hidden="true" />
+                <ShoppingBag className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
                 <span>{locale === "fr" ? "Panier" : "Cart"}</span>
                 {cartCount > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-copper-600 px-1.5 text-[10px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-copper-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
                     {cartCount}
                   </span>
                 )}
@@ -246,9 +246,9 @@ export function Navbar() {
               type="button"
               onClick={() => setCartDrawerOpen(true)}
               aria-label={t.nav.cart}
-              className="relative grid size-10 place-items-center rounded-full bg-white text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5"
+              className="relative grid size-10 place-items-center rounded-full bg-white text-copper-600 shadow-[0_8px_24px_-10px_rgba(45,25,15,0.22)] ring-1 ring-black/5 transition active:scale-95"
             >
-              <ShoppingBag className="size-[17px]" aria-hidden="true" />
+              <ShoppingBag className="size-[17px]" strokeWidth={1.9} aria-hidden="true" />
               {cartCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-copper-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">
                   {cartCount}
