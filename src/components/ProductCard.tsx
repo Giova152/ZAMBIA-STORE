@@ -47,8 +47,8 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <article className="group flex flex-col">
-      {/* Studio Image Container with Realistic Depth */}
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F4F5] shadow-[0_14px_32px_-14px_rgba(15,15,18,0.22)] ring-1 ring-black/5">
+      {/* Studio Image Container with Warm Editorial Depth */}
+      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#FDF3EC] shadow-[0_18px_40px_-18px_rgba(45,25,15,0.2)] ring-1 ring-copper-500/10">
         <Link href={`/produit/${product.slug}`} className="block h-full w-full">
           <img
             src={media.front}
@@ -62,7 +62,7 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Top Left Badges */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {product.isNew && (
-            <span className="rounded-md bg-zinc-950 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="rounded-full bg-copper-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">
               {locale === "fr"
                 ? `Édition ${year}`
                 : locale === "es"
@@ -72,7 +72,7 @@ export function ProductCard({ product }: ProductCardProps) {
                     : `${year} Edition`}
             </span>
           )}
-          <span className="rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold text-zinc-900 shadow-xs">
+          <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-zinc-900 shadow-xs">
             {product.grammageGsm} g/m²
           </span>
         </div>

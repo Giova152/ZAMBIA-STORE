@@ -59,9 +59,9 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/85 backdrop-blur-xl">
-        {/* Fine minimalist announcement strip */}
-        <div className="bg-zinc-950 px-4 py-1.5 text-center text-[10px] font-medium tracking-[0.16em] text-zinc-200 uppercase">
+      <header className="sticky top-0 z-40 border-b border-copper-500/10 bg-[#FFF9F5]/85 backdrop-blur-xl">
+        {/* Fine warm announcement strip */}
+        <div className="bg-[#3B190E] px-4 py-1.5 text-center text-[10px] font-medium tracking-[0.16em] text-[#FCEBE1] uppercase">
           <span className="sm:hidden">{t.nav.announcementShort}</span>
           <span className="hidden sm:inline">
             {locale === "fr" ? settings.announcementFr : settings.announcementEn || t.nav.announcement}

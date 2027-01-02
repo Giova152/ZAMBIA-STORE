@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
@@ -8,8 +8,9 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { MobileAppBar } from "@/components/MobileAppBar";
 import { CartRetargetingBanner } from "@/components/CartRetargetingBanner";
 
-const inter = Inter({
+const poppins = Poppins({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -19,7 +20,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#0A0A0B",
+  themeColor: "#FFF6F1",
 };
 
 export const metadata: Metadata = {
@@ -40,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={inter.variable}>
+    <html lang="fr" className={poppins.variable}>
       <head>
         <link rel="preload" as="image" href="/images/hero-zambia.jpg" fetchPriority="high" />
         <link rel="dns-prefetch" href="https://js.stripe.com" />
