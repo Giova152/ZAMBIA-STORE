@@ -209,8 +209,8 @@ export default function HomePage() {
                 label: locale === "fr" ? "Coton africain lourd" : "Heavyweight cotton",
               },
               {
-                val: "MoMo & CB",
-                label: locale === "fr" ? "FeexPay XOF & Stripe" : "FeexPay XOF & Stripe",
+                val: "Mobile Money",
+                label: locale === "fr" ? "MTN · Moov · Orange · Celtiis" : "MTN · Moov · Orange · Celtiis",
               },
               {
                 val: "30 jours",

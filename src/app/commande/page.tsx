@@ -8,7 +8,6 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
-  CreditCard,
   Loader2,
   Lock,
   Minus,
@@ -31,7 +30,6 @@ import {
 } from "@/lib/promo-codes";
 import { ConsumerStudyAnswer } from "@/types/store";
 import { MastercardBadge, VisaBadge } from "@/components/PaymentIcons";
-import { StripeCardForm } from "@/components/StripeCardForm";
 import { FeexPayMomoForm } from "@/components/FeexPayMomoForm";
 
 function CheckoutContent() {
@@ -95,13 +93,10 @@ function CheckoutContent() {
   const [appliedPromo, setAppliedPromo] = useState(initialPromo);
   const [promoMsg, setPromoMsg] = useState("");
 
-  // Payment method (FeexPay Mobile Money en priorité, Stripe carte, plus Virement)
+  // Payment method (FeexPay Mobile Money en priorité, plus Virement bancaire)
   const [paymentMethod, setPaymentMethod] = useState<
-    "stripe" | "feexpay_momo" | "bank_transfer_demo"
+    "feexpay_momo" | "bank_transfer_demo"
   >("feexpay_momo");
-  const [stripePaymentIntentId, setStripePaymentIntentId] = useState<
-    string | null
-  >(null);
 
   // Optional consumer study
   const [motivation, setMotivation] = useState<ConsumerStudyAnswer["motivation"] | "">("");
@@ -183,21 +178,7 @@ function CheckoutContent() {
     e.preventDefault();
     setError("");
 
-    // Paiement Stripe ou FeexPay géré directement dans le module dédié
-    if (paymentMethod === "stripe") {
-      if (!stripePaymentIntentId) {
-        setError(
-          locale === "fr"
-            ? "Veuillez finaliser le paiement par carte bancaire."
-            : "Please complete the card payment first."
-        );
-        return;
-      }
-      setProcessingStep("confirm");
-      await createOrder({ stripePaymentIntentId });
-      return;
-    }
-
+    // Paiement FeexPay géré directement dans le module dédié
     if (paymentMethod === "feexpay_momo") {
       return;
     }
@@ -234,13 +215,10 @@ function CheckoutContent() {
   };
 
   async function createOrder(refs: {
-    stripePaymentIntentId?: string;
     feexpayReference?: string;
   }) {
     // Create official order & decrement stock
-    const resolvedMethod = refs.stripePaymentIntentId
-      ? "stripe"
-      : refs.feexpayReference
+    const resolvedMethod = refs.feexpayReference
       ? "feexpay_momo"
       : paymentMethod;
 
@@ -264,7 +242,6 @@ function CheckoutContent() {
       })),
       promoCode: appliedPromo || undefined,
       paymentMethod: resolvedMethod,
-      stripePaymentIntentId: refs.stripePaymentIntentId,
       feexpayReference: refs.feexpayReference,
       purchaseMotivation: motivation || undefined,
       consumerAnswer:
@@ -471,7 +448,7 @@ function CheckoutContent() {
             </div>
 
             {/* Moyens de paiement officiels */}
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 className={`rounded-xl border-2 p-4 text-left transition ${
@@ -485,24 +462,6 @@ function CheckoutContent() {
                 <p className="text-sm font-bold text-zinc-950">Mobile Money</p>
                 <p className="mt-1 text-[11px] text-zinc-500">
                   MTN, Moov, Orange, Celtiis (FeexPay)
-                </p>
-              </button>
-
-              <button
-                type="button"
-                className={`rounded-xl border-2 p-4 text-left transition ${
-                  paymentMethod === "stripe"
-                    ? "border-zinc-950 bg-zinc-50 shadow-sm"
-                    : "border-zinc-200 bg-white hover:border-zinc-400"
-                }`}
-                onClick={() => setPaymentMethod("stripe")}
-              >
-                <CreditCard className="mb-2 h-5 w-5 text-emeraldBrand-700" />
-                <p className="text-sm font-bold text-zinc-950">
-                  {locale === "fr" ? "Carte bancaire" : "Card"}
-                </p>
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  Visa, Mastercard, CB
                 </p>
               </button>
 
@@ -524,23 +483,6 @@ function CheckoutContent() {
                 </p>
               </button>
             </div>
-
-            {/* Stripe Card Payment Form */}
-            {paymentMethod === "stripe" && (
-              <StripeCardForm
-                amountCents={totalCents}
-                currency="eur"
-                customerEmail={customerEmail}
-                onSuccess={(paymentIntentId) => {
-                  setStripePaymentIntentId(paymentIntentId);
-                  setProcessingStep("confirm");
-                  createOrder({ stripePaymentIntentId: paymentIntentId });
-                }}
-                onError={(msg) => setError(msg)}
-                disabled={Boolean(processingStep)}
-                label={formatPrice(Math.max(50, totalCents), locale)}
-              />
-            )}
 
             {/* Mobile Money via FeexPay */}
             {paymentMethod === "feexpay_momo" && (

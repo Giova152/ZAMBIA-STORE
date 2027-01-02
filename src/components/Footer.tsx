@@ -8,9 +8,7 @@ import { getDict } from "@/lib/i18n";
 import { useCurrentYear } from "@/lib/year";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
-  MastercardBadge,
   MobileMoneyBadge,
-  VisaBadge,
 } from "@/components/PaymentIcons";
 import {
   FacebookIcon,
@@ -57,8 +55,6 @@ export function Footer() {
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <VisaBadge />
-            <MastercardBadge />
             <MobileMoneyBadge />
           </div>
 

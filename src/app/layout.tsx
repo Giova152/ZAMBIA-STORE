@@ -44,8 +44,6 @@ export default function RootLayout({
     <html lang="fr" className={poppins.variable}>
       <head>
         <link rel="preload" as="image" href="/images/hero-zambia.jpg" fetchPriority="high" />
-        <link rel="dns-prefetch" href="https://js.stripe.com" />
-        <link rel="dns-prefetch" href="https://api.stripe.com" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -57,7 +55,7 @@ export default function RootLayout({
               description:
                 "Maison textile africaine : tee-shirts classiques, oversize 260 g/m², polos d'atelier et flocage sur-mesure en FCFA (XOF).",
               currenciesAccepted: "XOF, EUR",
-              paymentAccepted: "Mobile Money, Credit Card, Bank Transfer",
+              paymentAccepted: "Mobile Money, Bank Transfer",
               address: {
                 "@type": "PostalAddress",
                 addressLocality: "Cotonou",
