@@ -66,10 +66,14 @@ function TrackingContent() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl font-bold text-obsidian-900">
+      <span className="inline-flex items-center gap-2 rounded-full bg-[#FDECE6] px-3.5 py-1.5 text-xs font-semibold text-copper-700">
+        <span className="h-1.5 w-1.5 rounded-full bg-copper-600" />
+        {locale === "fr" ? "Suivi temps réel" : "Live tracking"}
+      </span>
+      <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
         {locale === "fr" ? "Suivi de commande" : "Order Tracking"}
       </h1>
-      <p className="mt-1.5 text-sm text-obsidian-700/75">
+      <p className="mt-1.5 text-sm text-zinc-600">
         {locale === "fr"
           ? "Consultez les étapes de traitement de votre commande via votre lien sécurisé ou votre référence + e-mail."
           : "Track your order milestones using your secure link or order reference + email."}

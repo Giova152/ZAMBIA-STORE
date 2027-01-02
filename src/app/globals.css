@@ -67,15 +67,15 @@
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white/95 px-5 py-2.5 text-sm font-semibold text-zinc-950 shadow-sm backdrop-blur-md transition duration-300 active:scale-[0.98] hover:-translate-y-0.5 hover:border-copper-500 hover:text-copper-700 focus:outline-none focus:ring-2 focus:ring-copper-500/20 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-copper-500/20 bg-white/95 px-5 py-2.5 text-sm font-semibold text-zinc-950 shadow-[0_8px_20px_-10px_rgba(45,25,15,0.16)] backdrop-blur-md transition duration-300 active:scale-[0.98] hover:-translate-y-0.5 hover:border-copper-500/50 hover:text-copper-700 focus:outline-none focus:ring-2 focus:ring-copper-500/20 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .card-surface {
-    @apply rounded-3xl border border-white/90 bg-white/95 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.1)] backdrop-blur-md;
+    @apply rounded-3xl border border-white/90 bg-white/95 shadow-[0_18px_44px_-18px_rgba(45,25,15,0.12)] ring-1 ring-copper-500/10 backdrop-blur-md;
   }
 
   .input-field {
-    @apply w-full min-h-[44px] rounded-xl border border-zinc-300/90 bg-white/95 px-3.5 py-2.5 text-[16px] sm:text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-950/10;
+    @apply w-full min-h-[44px] rounded-xl border border-copper-500/15 bg-[#FFF9F5]/90 px-3.5 py-2.5 text-[16px] sm:text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-copper-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-copper-500/15;
   }
 
   select.input-field,
