@@ -63,7 +63,7 @@ export default function CartPage() {
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <div className="card-surface p-10">
           <ShoppingBag className="mx-auto h-12 w-12 text-zinc-300" />
-          <h1 className="mt-4 font-display text-2xl font-bold uppercase text-zinc-950">
+          <h1 className="mt-4 font-display text-2xl font-bold text-zinc-950">
             {t.cart.empty}
           </h1>
           <p className="mt-2 text-sm text-zinc-600">
@@ -81,7 +81,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl font-bold uppercase tracking-tight text-zinc-950">
+      <h1 className="font-display text-3xl font-bold tracking-tight text-zinc-950">
         {t.cart.title}
       </h1>
 
@@ -182,7 +182,7 @@ export default function CartPage() {
 
         <aside className="lg:col-span-4">
           <div className="card-surface p-6">
-            <h2 className="font-display text-lg font-bold uppercase text-zinc-950">
+            <h2 className="font-display text-lg font-bold text-zinc-950">
               {locale === "fr" ? "Récapitulatif" : "Order Summary"}
             </h2>
 
@@ -233,7 +233,7 @@ export default function CartPage() {
                 <button
                   type="submit"
                   disabled={!promoInput.trim()}
-                  className="h-9 shrink-0 rounded-lg bg-zinc-950 px-3.5 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-emeraldBrand-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+                  className="h-9 shrink-0 rounded-full bg-copper-600 px-4 text-xs font-bold text-white transition hover:bg-copper-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
                 >
                   {t.cart.apply}
                 </button>
@@ -270,7 +270,7 @@ export default function CartPage() {
               href={
                 appliedPromo ? `/commande?promo=${encodeURIComponent(appliedPromo)}` : "/commande"
               }
-              className="btn-primary mt-6 w-full py-3.5 uppercase tracking-wider"
+              className="btn-primary mt-6 w-full py-3.5"
             >
               {t.cart.checkout}
               <ArrowRight className="h-4 w-4" />

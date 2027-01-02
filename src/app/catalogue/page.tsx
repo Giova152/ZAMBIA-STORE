@@ -105,7 +105,7 @@ function CatalogContent() {
       {/* Header */}
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold uppercase tracking-tight text-zinc-950 sm:text-4xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
             {t.catalog.title}
           </h1>
           <p className="mt-1 hidden text-sm text-zinc-500 sm:block">{t.catalog.subtitle}</p>
@@ -161,7 +161,7 @@ function CatalogContent() {
       </div>
 
       {/* Desktop Full Filter Bar */}
-      <div className="mt-5 hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-3.5 shadow-[0_8px_24px_-12px_rgba(15,15,18,0.08)] backdrop-blur-md lg:block">
+      <div className="mt-5 hidden rounded-3xl border border-copper-500/10 bg-white/95 p-4 shadow-[0_14px_34px_-16px_rgba(45,25,15,0.12)] backdrop-blur-md lg:block">
         <div className="grid gap-2.5 lg:grid-cols-6">
           <div className="relative lg:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
@@ -417,7 +417,7 @@ function CatalogContent() {
       {loadingCatalog ? (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-zinc-100" />
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-3xl bg-[#F6E9E0]" />
           ))}
         </div>
       ) : filteredProducts.length === 0 ? (
